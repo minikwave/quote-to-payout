@@ -70,6 +70,7 @@ npm run rehearse                   # the same contract on a copy of BNB Smart Ch
 cd web && npm ci && npx playwright install chromium && cd ..
 npm run e2e                        # the page, with seven people, in a real browser
 npm run local                      # the twin alone. Then: cd web && npx vite --mode local-chain
+npm run film                       # two and a half minutes of video with captions. Needs ffmpeg
 ```
 
 The front page needs no wallet. It shows a run recorded from the contract: `test/example.test.ts` plays it, lets five readers ask for every value after every step, and fails when the page would show anything else.
@@ -82,7 +83,7 @@ npm run testnet                    # deploys, then takes one run all the way thr
 npm run testnet:source             # publishes the source on Sourcify, and writes the file BscScan asks for
 ```
 
-`npm run testnet` needs 0.01 test BNB. It opens every amount as the person it belongs to, checks that the others are refused, and writes the addresses and transactions to `deployments/bsc-testnet.json`. If a step fails, run it again: it keeps the contract.
+`npm run testnet` needs 0.01 test BNB. It opens every amount as the person it belongs to, checks that the others are refused, and writes the addresses and transactions to `deployments/bsc-testnet.json`. If a step fails, run it again: it keeps the contract. `npm run film -- --testnet` then films the page there, with six more accounts, and needs another 0.01.
 
 The page takes the address from `web/src/deployment.json`, which the script fills in. Build it with `cd web && npm run build` and put `web/dist` on any static host. Send these two headers with it and the encryption uses all cores of the visitor's computer: `Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Embedder-Policy: require-corp`.
 
@@ -95,6 +96,7 @@ The page takes the address from `web/src/deployment.json`, which the script fill
 | `test/` | behaviour, who can read what, network limits, and the run on the front page |
 | `scripts/local-chain.mjs`, `scripts/testnet.mjs` | the local twin, and the deployment with a full run |
 | `scripts/rehearse.ts` | the rehearsal on a copy of the testnet |
+| `scripts/film.mjs` | the video: six people in six browsers, filmed from the page itself |
 | `web/` | the page: React, viem, the Zama SDK |
 | `docs/PRIVACY.md` | what stays encrypted, who can decrypt it, what still leaks |
 | `docs/MAINNET.md` | what is missing before real money |

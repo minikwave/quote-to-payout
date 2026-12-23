@@ -15,7 +15,8 @@
     "testnet:local": "node scripts/testnet.mjs --local",
     "testnet:account": "node scripts/testnet.mjs --account",
     "testnet": "node scripts/testnet.mjs",
-    "testnet:source": "node scripts/source.mjs"
+    "testnet:source": "node scripts/source.mjs",
+    "film": "node scripts/film.mjs"
   },
   "devDependencies": {
     "@fhevm/hardhat-plugin": "^0.4.2",

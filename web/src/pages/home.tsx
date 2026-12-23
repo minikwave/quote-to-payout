@@ -1,5 +1,5 @@
 import { useId, useState } from 'react';
-import { CONTRACT, EXAMPLE_RUN, EXPLORER, REPOSITORY } from '../chain/config';
+import { CONTRACT, EXAMPLE_RUN, EXPLORER, NETWORK, REPOSITORY } from '../chain/config';
 import recorded from '../example/recorded.json';
 import { day, moment, short } from '../format';
 import { Sheet, type Cell, type Copy, type SheetData } from '../sheet';
@@ -221,7 +221,7 @@ export function Home() {
         {CONTRACT ? (
           <div>
             <p>
-              The contract is on BNB Smart Chain testnet{EXPLORER && <>, at <a href={`${EXPLORER}/address/${CONTRACT}`} target="_blank" rel="noreferrer">{short(CONTRACT)}</a></>}. It pays with a test version of USDC that has no value. You need a browser wallet and a little test BNB for fees.
+              The contract is on {NETWORK}{EXPLORER && <>, at <a href={`${EXPLORER}/address/${CONTRACT}`} target="_blank" rel="noreferrer">{short(CONTRACT)}</a></>}. It pays with a test version of USDC that has no value. You need a browser wallet and a little test BNB for fees.
             </p>
             <p className="actions">
               <a className="button" href="#/money">

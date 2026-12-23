@@ -12,3 +12,6 @@ deployments/source.json
 web/.env.local-chain
 web/test-results
 web/playwright-report
+web/dist-film
+web/.env.film
+film
