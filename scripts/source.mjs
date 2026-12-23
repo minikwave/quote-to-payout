@@ -5,7 +5,7 @@
  * is needed. It also writes deployments/source.json, the file BscScan asks for: open the contract there, choose
  * "Verify and Publish", "Solidity (Standard-Json-Input)" and compiler v0.8.28+commit.7893614a, and upload it.
  */
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { compile, root } from './local-chain.mjs';
 
 const NAME = 'contracts/QuoteToPayout.sol:QuoteToPayout';
@@ -23,6 +23,10 @@ console.log(`deployments/source.json: ${Object.keys(sources).length} files, comp
 if (process.argv.includes('--file-only')) process.exit(0);
 
 const path = `${root}deployments/bsc-testnet.json`;
+if (!existsSync(path)) {
+  console.error('nothing is deployed on the testnet yet: npm run testnet');
+  process.exit(1);
+}
 const record = json(path);
 const api = async (route, init) => {
   const r = await fetch(`https://sourcify.dev/server/v2/${route}`, init);
