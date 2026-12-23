@@ -1,5 +1,7 @@
 # Quote to Payout
 
+![A payment run as the person who is paid sees it: the payment went through, 860.00 quoted, 0.00 arrived, 860.00 short. Every other line is scrambled.](web/public/cover.png)
+
 **The payment went through. Did the money?**
 
 A transfer of a confidential token hides its amount. It also hides its failure: a transfer bigger than the balance does not revert, it succeeds and moves zero, and nobody can see that from the chain. So on a confidential token a successful transaction is not proof of a payment.
