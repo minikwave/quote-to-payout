@@ -1,0 +1,47 @@
+{
+  "name": "quote-to-payout",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Confidential payout verification on BNB Chain: did the encrypted amount that arrived cover the encrypted amount that was quoted?",
+  "license": "MIT",
+  "scripts": {
+    "compile": "hardhat compile",
+    "test": "hardhat test",
+    "abi": "hardhat compile && node scripts/export-abi.mjs",
+    "record": "WRITE_EXAMPLE=1 hardhat test test/example.test.ts",
+    "local": "node scripts/local-chain.mjs",
+    "e2e": "node scripts/e2e.mjs",
+    "rehearse": "hardhat --config hardhat.bsc.config.ts run scripts/rehearse.ts",
+    "testnet:local": "node scripts/testnet.mjs --local",
+    "testnet:account": "node scripts/testnet.mjs --account",
+    "testnet": "node scripts/testnet.mjs",
+    "testnet:source": "node scripts/source.mjs"
+  },
+  "devDependencies": {
+    "@fhevm/hardhat-plugin": "^0.4.2",
+    "@fhevm/host-contracts-cleartext": "^0.14.2",
+    "@fhevm/mock-utils": "^0.4.2",
+    "@nomicfoundation/hardhat-chai-matchers": "^2.1.2",
+    "@nomicfoundation/hardhat-ethers": "^3.1.4",
+    "@nomicfoundation/hardhat-network-helpers": "^1.1.2",
+    "@types/chai": "^4.3.20",
+    "@types/mocha": "^10.0.10",
+    "@types/node": "^22.20.8",
+    "@zama-fhe/relayer-sdk": "^0.4.1",
+    "@zama-fhe/sdk": "^3.10.0",
+    "chai": "^4.5.0",
+    "ethers": "^6.18.0",
+    "fhevm-solidity-bnb": "npm:@fhevm/solidity@^0.14.9",
+    "hardhat": "^2.29.2",
+    "ts-node": "^10.9.2",
+    "typescript": "^5.9.3",
+    "viem": "^2.58.15"
+  },
+  "dependencies": {
+    "@fhevm/solidity": "^0.11.1",
+    "@openzeppelin/confidential-contracts": "^0.5.3",
+    "@openzeppelin/contracts": "^5.6.1",
+    "@openzeppelin/contracts-upgradeable": "^5.6.1",
+    "encrypted-types": "^0.0.4"
+  }
+}

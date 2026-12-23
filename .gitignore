@@ -1,0 +1,14 @@
+node_modules
+artifacts
+artifacts-bsc
+cache
+cache-bsc
+fhevmTemp
+.env
+web/dist
+web/dist-local
+deployments/local.json
+deployments/source.json
+web/.env.local-chain
+web/test-results
+web/playwright-report
