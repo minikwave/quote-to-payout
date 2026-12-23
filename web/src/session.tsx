@@ -31,7 +31,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!wallet) return;
-    const changed = (accounts: readonly string[]) => setWallet(accounts[0] ? asWallet(wallet.provider, accounts[0]) : undefined);
+    const changed = (accounts: readonly string[]) => {
+      // A wallet also says this when the account stayed the same. Then nothing on the page should start over.
+      if (accounts[0]?.toLowerCase() !== wallet.address.toLowerCase()) setWallet(accounts[0] ? asWallet(wallet.provider, accounts[0]) : undefined);
+    };
     wallet.provider.on?.('accountsChanged', changed);
     return () => wallet.provider.removeListener?.('accountsChanged', changed);
   }, [wallet]);

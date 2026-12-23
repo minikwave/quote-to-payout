@@ -1,4 +1,4 @@
-import { BaseError, ContractFunctionRevertedError, parseEventLogs, UserRejectedRequestError, type Abi, type Address, type Hex, type TransactionReceipt } from 'viem';
+import { BaseError, ContractFunctionRevertedError, parseEventLogs, UnauthorizedProviderError, UserRejectedRequestError, type Abi, type Address, type Hex, type TransactionReceipt } from 'viem';
 import { QUOTE_TO_PAYOUT } from './abi';
 import { CONTRACT } from './config';
 import { fheFor } from './fhe';
@@ -91,10 +91,13 @@ const ZAMA: Record<string, string> = {
   CHAIN_MISMATCH: 'The wallet is on another network. Switch it to BNB Smart Chain testnet.',
 };
 
+const NOT_SHARED = 'The wallet does not let this page use the account on this network. Disconnect the page in the wallet, then connect it again.';
+
 /** What went wrong, in a sentence that says what to do about it. */
 export function inWords(e: unknown): string {
   if (e instanceof BaseError) {
     if (e.walk((x) => x instanceof UserRejectedRequestError)) return 'You stopped it in the wallet. Nothing was sent.';
+    if (e.walk((x) => x instanceof UnauthorizedProviderError)) return NOT_SHARED;
     const reverted = e.walk((x) => x instanceof ContractFunctionRevertedError) as ContractFunctionRevertedError | null;
     const name = reverted?.data?.errorName;
     if (name) return REFUSALS[name] ?? `The contract refused: ${name}.`;
@@ -102,6 +105,7 @@ export function inWords(e: unknown): string {
   }
   const err = e as { code?: number | string; message?: string };
   if (typeof err.code === 'string' && ZAMA[err.code]) return ZAMA[err.code]!;
+  if (err.code === 4100) return NOT_SHARED;
   if (err.code === 4001 || /reject|denied/i.test(err.message ?? '')) return 'You stopped it in the wallet. Nothing was sent.';
   return err.message || 'Something went wrong. Nothing was changed.';
 }

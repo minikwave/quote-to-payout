@@ -53,8 +53,9 @@ The contract never holds money: tokens go straight from the payer to the payee. 
 | What the contract does, and who can read what | 33 tests: `npm test` |
 | The contract against Zama's contracts on the testnet | the whole flow on a copy of BNB Smart Chain testnet, up to 20 lines and 6 payments at once, with inputs encrypted by the real service: `npm run rehearse` |
 | The page | seven people with their own accounts in a real browser, on a local twin of the testnet: `npm run e2e` |
+| A real wallet | MetaMask 13.61 with a new wallet that had never seen the network, on the local twin: 13 confirmations from connecting to the published answer. This found a refusal no test wallet had shown; `npm run e2e` now covers it |
 | The testnet's own service, from a browser | encrypting two amounts, and getting a public yes or no with a proof that the testnet's verifier accepts: see `web/e2e/relayer.live.ts` |
-| Not yet | the contract is not deployed. Opening a private amount on the real testnet, and MetaMask and Rabby by hand, wait for that. No audit |
+| Not yet | the contract is not deployed, and opening a private amount on the real testnet waits for that. Other wallets than MetaMask. No audit |
 
 The local twin has the chain id of the testnet, and Zama's contracts at the addresses and in the version they have there. They are the cleartext edition Zama publishes for tests: it stores plain values, and checks every signature, permission and limit like the real one. The page and the scripts run the same code on both.
 

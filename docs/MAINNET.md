@@ -10,7 +10,7 @@ What is ready for BNB Smart Chain mainnet, what is not, and how each point was c
 | Browser library | `@zama-fhe/sdk` 3.10.0 knows BNB testnet by name. For mainnet the page needs a chain entry with the addresses above and an API key for the relayer, kept on a server |
 | Limits per transaction | Measured, see below |
 | Fees | Open. Mainnet charges for encryption and decryption requests on top of gas; we have not measured what a run costs |
-| Audit | Open, and required. The contract is 500 lines, holds no money and has no owner, which keeps it small |
+| Audit | Open, and required. The contract is 500 lines, holds no money and has no owner, which keeps it small. Slither 0.11.6 and a second reading by us found nothing to change; neither replaces an audit |
 | Key handling for a paying agent | Open. The agent is an ordinary account. Its budget limits what it can move, not where: it can only pay people the payer put on a run |
 
 ## Limits

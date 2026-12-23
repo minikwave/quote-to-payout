@@ -11,13 +11,25 @@ export const PEOPLE = {
 } as const;
 export type Person = keyof typeof PEOPLE;
 
-/** A browser wallet with one account, unlocked on the local node. It announces itself the way extensions do. */
-export async function actAs(page: Page, who: Person) {
+/**
+ * A browser wallet with one account, unlocked on the local node. It announces itself the way extensions do.
+ * `newHere`: it has never seen the network. Like MetaMask 13.61, it adds it on request and then refuses to use the
+ * account there until it is asked for the account again. `no` is someone who declines that.
+ */
+export async function actAs(page: Page, who: Person, newHere?: 'yes' | 'no') {
   await page.addInitScript(
-    ({ account }) => {
+    ({ account, newHere }) => {
+      const refuse = (code: number, message: string) => Promise.reject(Object.assign(new Error(message), { code }));
+      let onNetwork = !newHere;
+      let shared = !newHere;
       const provider = {
         async request({ method, params }: { method: string; params?: unknown[] }) {
           if (method === 'eth_requestAccounts' || method === 'eth_accounts') return [account];
+          if (method === 'eth_chainId' && !onNetwork) return '0x1';
+          if (method === 'wallet_switchEthereumChain' && !onNetwork) return refuse(4902, 'Unrecognized chain ID');
+          if (method === 'wallet_addEthereumChain') return (onNetwork = true), null;
+          if (method === 'wallet_requestPermissions') return newHere === 'no' ? refuse(4001, 'User rejected the request.') : ((shared = true), [{ parentCapability: 'eth_accounts' }]);
+          if (/^eth_(send|sign)/.test(method) && !shared) return refuse(4100, 'The requested account and/or method has not been authorized by the user.');
           const r = await fetch('http://127.0.0.1:8545', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params: params ?? [] }) });
           const out = await r.json();
           if (out.error) throw Object.assign(new Error(out.error.message), { code: out.error.code, data: out.error.data });
@@ -30,6 +42,6 @@ export async function actAs(page: Page, who: Person) {
       window.addEventListener('eip6963:requestProvider', announce);
       announce();
     },
-    { account: PEOPLE[who] },
+    { account: PEOPLE[who], newHere },
   );
 }

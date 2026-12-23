@@ -1,9 +1,9 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { actAs, PEOPLE, type Person } from './wallet';
 
-async function as(browser: Browser, who: Person, path: string): Promise<Page> {
+async function as(browser: Browser, who: Person, path: string, newHere?: 'yes' | 'no'): Promise<Page> {
   const page = await (await browser.newContext()).newPage();
-  await actAs(page, who);
+  await actAs(page, who, newHere);
   await page.goto(path);
   await page.getByRole('button', { name: 'Connect Test wallet' }).click();
   return page;
@@ -131,4 +131,14 @@ test('says what is wrong before anything is sent', async ({ browser }) => {
   await expect(first.getByText('You cannot pay yourself.')).toBeVisible();
   await page.goto('#/run/9999');
   await expect(page.getByText('There is no run with that number.')).toBeVisible();
+});
+
+test('a wallet that has never seen the network', async ({ browser }) => {
+  const willing = await as(browser, 'outsider', '#/money', 'yes');
+  await willing.getByRole('button', { name: 'Get 10,000 test USDC' }).click();
+  await done(willing, 'You have 10,000 more test USDC.');
+
+  const unwilling = await as(browser, 'outsider', '#/money', 'no');
+  await unwilling.getByRole('button', { name: 'Get 10,000 test USDC' }).click();
+  await expect(unwilling.getByText('You stopped it in the wallet. Nothing was sent.')).toBeVisible();
 });
