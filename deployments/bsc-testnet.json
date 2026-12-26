@@ -1,0 +1,254 @@
+{
+  "network": "BNB Smart Chain testnet",
+  "chainId": 97,
+  "contract": "0x4d8d98E87234d8d17518C94F4895A36B9444b12a",
+  "token": "0xbD875FBC6048461f703691793049Da082CeF9e78",
+  "underlying": "0xF468c93b4F9c5Fc72698d0674B7C5c61ceD124DC",
+  "deployed": {
+    "by": "0x6f98d9d8EbC27b3B9db21478647B5934279Db457",
+    "tx": "0x820417dd34c29da4d240ef322f484947e9837783f57985f976243f94aeab7ba1",
+    "block": 150659629,
+    "gas": 3531369,
+    "at": "2026-12-26T04:03:29.000Z",
+    "source": "e7d135166f3ecda91334da54ce201bd35127afc0"
+  },
+  "runs": [
+    {
+      "run": 1,
+      "startedAt": "2026-12-26T04:13:20.053Z",
+      "people": {
+        "studio": "0x6f98d9d8EbC27b3B9db21478647B5934279Db457",
+        "mara": "0x3CA20c7871530B06595AC1F9897f8eF9d01849F1",
+        "ines": "0xcA1C8B153535C750Aa836EFb1767752765ad65cc",
+        "agent": "0xC95Cf3e5E14b8Cf31A7bA3D9E0D0f46C74059f5d",
+        "auditor": "0x2c53C6120D58934e39f7b4A77c4d36F46d9bD015",
+        "landlord": "0xD3710b3B1b75Eac117c39a1BF44d58d32f77632E"
+      },
+      "steps": [
+        {
+          "what": "gets 10,000 test USDC",
+          "by": "studio",
+          "tx": "0x0a720928e362712801ce79e7060af20d673f062288ad7dbf7a9e3b1c67d7abf7",
+          "block": 150660949,
+          "gas": 35487
+        },
+        {
+          "what": "lets the wrapper take it",
+          "by": "studio",
+          "tx": "0x15380407a5c47d2fd0b72baa5b0551704d1b61942355618afb780d0665c3d29e",
+          "block": 150660954,
+          "gas": 27004
+        },
+        {
+          "what": "lets the contract move it for 30 days",
+          "by": "studio",
+          "tx": "0x1f74f81d68da847dfa166def4f602af039a8b400258c2eb37148ac64d80b44aa",
+          "block": 150660961,
+          "gas": 34110
+        },
+        {
+          "what": "opens a run of two encrypted quotes",
+          "by": "studio",
+          "tx": "0x42f60af109e7ebc8057689d632151ec113c322453be1fc76a20bd7cf66fce7dc",
+          "block": 150660995,
+          "gas": 1119600
+        },
+        {
+          "what": "accepts her quote",
+          "by": "ines",
+          "tx": "0x77c4c9f7e121f167399df87ca7f1d06f52dfcc55c2d35105f9cb1779113e1d5e",
+          "block": 150661019,
+          "gas": 28762
+        },
+        {
+          "what": "pays mara 1,200",
+          "by": "studio",
+          "tx": "0x2ed0b8f95e98e3a332ec111a63385a915cd524004d907f23575c75718c63b60f",
+          "block": 150661045,
+          "gas": 1000236
+        },
+        {
+          "what": "pays ines 860 with 100 left. It goes through",
+          "by": "studio",
+          "tx": "0xf46f7ac370783b594cd5c83b66c50619690fe3dbd3b7c08259f41bb74cefb6ac",
+          "block": 150661071,
+          "gas": 1000236
+        },
+        {
+          "what": "asks for the public answer",
+          "by": "studio",
+          "tx": "0x38a6d3d0c730fb29248c5966dd3a7a9589ac9579d02b02187c82f93c5e89518b",
+          "block": 150661111,
+          "gas": 222138
+        },
+        {
+          "what": "publishes it: no (decrypted in 9 s)",
+          "by": "studio",
+          "tx": "0x1186b8838424fa0dd33afa46fd039930f4ae9c9a4e6d11c56f9c6149d622c8a5",
+          "block": 150661136,
+          "gas": 371041
+        },
+        {
+          "what": "makes 2,000 more private",
+          "by": "studio",
+          "tx": "0xbb4d1410c84665b7debe1afacb04e4d572d254c38fa37b00b654dfb44c5458f8",
+          "block": 150661143,
+          "gas": 359160
+        },
+        {
+          "what": "gives an agent an encrypted budget",
+          "by": "studio",
+          "tx": "0x296d76ce6dcdd1bb80e773d75fe66122636d254765ca7bb9560d8c0de03436c3",
+          "block": 150661170,
+          "gas": 330424
+        },
+        {
+          "what": "pays what is short on both lines",
+          "by": "agent",
+          "tx": "0x89b610c74965baa53cfe7d4181ac5c91638cd2b9e653fb4beba4650eb5999198",
+          "block": 150661175,
+          "gas": 1720674
+        },
+        {
+          "what": "shows an auditor two totals",
+          "by": "studio",
+          "tx": "0x742e92d7a4053eddc8ce75fb3de08fde9287ff3090107554e4858b783b0faf11",
+          "block": 150661229,
+          "gas": 436841
+        },
+        {
+          "what": "proves \"at least 800\" to her landlord",
+          "by": "ines",
+          "tx": "0xc59cbb44f9e441c37d6ceff026a251aad28569e4c40fa83fc33aff46461c3cd5",
+          "block": 150661259,
+          "gas": 284653
+        },
+        {
+          "what": "asks for the public answer",
+          "by": "studio",
+          "tx": "0xd14f05c126391a5ccee7a1f528739c0819edbf6a832df1952dd76a1d244648a6",
+          "block": 150661287,
+          "gas": 205038
+        },
+        {
+          "what": "publishes it: yes (decrypted in 10.3 s)",
+          "by": "studio",
+          "tx": "0x6a0751d1e548e0087210e050debd4583f02034605327fe15305aba67c5b7a4d5",
+          "block": 150661314,
+          "gas": 376251
+        }
+      ],
+      "opened": [
+        {
+          "who": "studio",
+          "what": "its private balance",
+          "value": "1300",
+          "seconds": 0.1
+        },
+        {
+          "who": "mara",
+          "what": "her quote",
+          "value": "1200",
+          "seconds": 5.1
+        },
+        {
+          "who": "ines",
+          "what": "her quote",
+          "value": "860",
+          "seconds": 2.7
+        },
+        {
+          "who": "mara",
+          "what": "what arrived",
+          "value": "1200",
+          "seconds": 2.7
+        },
+        {
+          "who": "ines",
+          "what": "what arrived",
+          "value": "0",
+          "seconds": 9.3
+        },
+        {
+          "who": "ines",
+          "what": "what is short",
+          "value": "860",
+          "seconds": 2.7
+        },
+        {
+          "who": "ines",
+          "what": "what arrived",
+          "value": "860",
+          "seconds": 14.9
+        },
+        {
+          "who": "ines",
+          "what": "paid in full",
+          "value": "yes",
+          "seconds": 2.7
+        },
+        {
+          "who": "studio",
+          "what": "what is left of the budget",
+          "value": "140",
+          "seconds": 2.7
+        },
+        {
+          "who": "auditor",
+          "what": "the total quoted",
+          "value": "2060",
+          "seconds": 8.3
+        },
+        {
+          "who": "auditor",
+          "what": "the total that arrived",
+          "value": "2060",
+          "seconds": 2.8
+        },
+        {
+          "who": "landlord",
+          "what": "ines was paid at least 800",
+          "value": "yes",
+          "seconds": 10.4
+        }
+      ],
+      "refused": [
+        {
+          "who": "ines",
+          "what": "the quote of mara"
+        },
+        {
+          "who": "agent",
+          "what": "what it paid ines"
+        },
+        {
+          "who": "agent",
+          "what": "its own budget"
+        },
+        {
+          "who": "auditor",
+          "what": "what arrived at ines"
+        },
+        {
+          "who": "landlord",
+          "what": "what arrived at ines"
+        }
+      ],
+      "answers": [
+        {
+          "id": 1,
+          "paidInFull": false
+        },
+        {
+          "id": 2,
+          "paidInFull": true
+        }
+      ],
+      "proof": 1
+    }
+  ],
+  "source": {
+    "sourcify": "https://repo.sourcify.dev/97/0x4d8d98E87234d8d17518C94F4895A36B9444b12a",
+    "match": "exact_match"
+  }
+}
