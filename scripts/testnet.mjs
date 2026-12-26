@@ -75,7 +75,8 @@ async function main() {
   const as = (name, k) => {
     const account = privateKeyToAccount(k, { nonceManager });
     const wallet = createWalletClient({ account, chain, transport: http(url, { retryCount: 5 }) });
-    const sdk = new ZamaSDK(createConfig({ chains: [{ ...zama, network: url, executorAddress: LOCAL ? EXECUTOR : undefined }], publicClient: pub, walletClient: wallet, relayers: { [zama.id]: LOCAL ? cleartext() : node() } }));
+    // One thread for the encryption on the testnet: the network is fast either way, and a small machine has no room to start a worker thread for every core.
+    const sdk = new ZamaSDK(createConfig({ chains: [{ ...zama, network: url, executorAddress: LOCAL ? EXECUTOR : undefined }], publicClient: pub, walletClient: wallet, relayers: { [zama.id]: LOCAL ? cleartext() : node() }, ...(LOCAL ? {} : { runtime: { singleThread: true } }) }));
     return { name, address: account.address, account, wallet, sdk };
   };
   // The others come from the same key, so a second try finds them again. They sign for themselves like anybody else.
