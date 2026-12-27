@@ -6,6 +6,7 @@ import { MONEY_ABI, publicClient, readAnswer, TOKEN_ABI, tokens } from './reads'
 import { activeWallet, checkWalletAccount, useOurChain, type Wallet } from './wallet';
 import { transactions } from './transactions';
 import type { Action, Target } from './transaction-journal';
+import { requireNewRunAmounts } from '../totals';
 
 /** Try the call first, so a refusal is explained before the wallet opens. Then send it and wait for it. */
 async function send(w: Wallet, call: { address: Address; abi: Abi | readonly unknown[]; functionName: Action; args: readonly unknown[] }, target?: Target) {
@@ -49,6 +50,7 @@ export async function makePrivate(w: Wallet, amount: bigint, allowance: bigint) 
 export const allow = async (w: Wallet, until: number) => send(w, { address: (await tokens()).token, abi: TOKEN_ABI, functionName: 'setOperator', args: [CONTRACT!, until] });
 
 export async function openRun(w: Wallet, rows: Array<{ to: Address; amount: bigint }>, dueAt: number, referenceHash: Hex): Promise<bigint> {
+  requireNewRunAmounts(rows.map((r) => r.amount));
   const { handles, proof } = await (await fheFor(w)).encrypt(w.address, rows.map((r) => r.amount));
   return numberFrom(await q2p(w, 'openRun', [rows.map((r) => r.to), handles, proof, dueAt, referenceHash]), 'RunOpened');
 }

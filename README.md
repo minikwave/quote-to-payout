@@ -104,6 +104,14 @@ npm run testnet:source             # publishes the source on Sourcify, and write
 
 The page takes the address from `web/src/deployment.json`, which the script fills in. Build it with `cd web && npm run build` and put `web/dist` on any static host. Send these two headers with it and the encryption uses all cores of the visitor's computer: `Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Embedder-Policy: require-corp`.
 
+## Amounts and totals
+
+The page uses six decimal places. Each stored line amount and each total shared with an auditor has an unsigned 64-bit unit limit: **18,446,744,073,709.551615** at this precision. The contract adds shared totals up to that limit. A shared value at the limit can mean either that exact amount or a larger sum.
+
+The new-run form and the frontend action check the sum of the positive entered quotes before encryption. A new run must fit the supported aggregate limit; larger batches must be reduced or split into separate runs. This is a frontend entry rule and does not change the deployed contract or runs made elsewhere.
+
+The live payer copy and recorded example use the same limited **Run total** convention as an auditor's shared snapshot, excluding cancelled lines. If the payer's opened line values sum to more, a separate **Sum of displayed lines** row preserves that sum. It sums the stored line values the payer can see, not a reconstruction of all historical transfers: an individual stored paid value also stops at the same limit. Auditor snapshots keep their original sharing time and reveal no line amount or uncapped sum. Payment completion continues to use each line and the public answer, independently of these display totals. Existing payment and recovery actions remain available under their existing conditions.
+
 ## Recovering interrupted actions
 
 Once the wallet returns a transaction hash, the page displays it immediately under **Submitted transactions**. Pending, confirmed, failed and unknown are distinct states. A timeout leaves the outcome unknown; it does not mean the transaction failed. Reconnecting the same account or refreshing the page checks saved hashes without resending. If an earlier submission resolves during a new attempt, the attempt stops so the user can review the updated run or balance first.
@@ -117,6 +125,14 @@ Before opening the wallet, the page merges current browser storage, rechecks unr
 Replacements detected during the receipt wait retain both links; an already-replaced hash that a node can no longer find after a refresh remains unknown and needs review in the wallet or explorer. There is no automatic override or resubmission of an unknown transaction. Changing accounts, wallet providers or reconnecting stops subsequent unsigned steps of an old action while existing hashes continue to be tracked. Opened proof results are attached to their proof, account and provider; SDK clients are cached separately for each provider/account without changing the encryption implementation.
 
 The run shows its last successful reading and an explicit stale/error state when refresh fails. Write controls wait for a fresh reading. The run list distinguishes **No (published)**, **Asked, not published**, **Not asked yet** and **Yes**.
+
+## Browsing older runs
+
+The list first reads at most 20 public run summaries. **Load up to 20 older runs** reads the next page only when requested. A cursor records the network, deployment, block number and hash, run count and next ID boundary. Every contract read on those pages uses that same block number; the page checks the saved block hash before and after the reads. Refresh starts a new snapshot so later runs and answers can appear.
+
+A failed older-page read keeps the successful rows and the same cursor for retry. If the saved block changes or cannot be verified, the old rows stay visible and the page asks for a refresh. A failed refresh also keeps the old rows. Repeated clicks share the in-progress request, duplicate IDs are kept once, and a late response from an older reading cannot replace a newer refresh.
+
+Only public run identifiers, payer, line count, due date and public answer status enter this list. It does not open or store line amounts, encrypted handles or private values. The existing manual run-number entry and live run detail remain available. This is a paged contract list, not an account-wide payer/payee/agent indexer, event archive or history export. A provider must support reads at the saved block; otherwise use Refresh list. The separate Receipts-hosted bundle still needs its own release.
 
 ## What is where
 

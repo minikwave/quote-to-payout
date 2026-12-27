@@ -10,6 +10,7 @@ import { ConnectButtons, Field, Progress, ReadStatus, type Reading } from '../pa
 import { useLoad, useSession, useTask, type Task } from '../session';
 import { Sheet, type Cell, type Copy, type SheetData } from '../sheet';
 import { liveSelection, mayAsk } from './run-state';
+import { runTotals } from '../totals';
 
 type Opened = ReadonlyMap<Hex, bigint | boolean>;
 type Extras = Awaited<ReturnType<typeof readExtras>>;
@@ -121,9 +122,9 @@ function Loaded({ run, extras, wallet, reload, reading }: { run: Run; extras: Ex
         ) : undefined,
     };
   });
+  const summed = runTotals(lines);
   const totalOf = (k: 'quoted' | 'paid'): Cell<bigint> => {
-    const cells = lines.filter((l) => !l.cancelled).map((l) => l[k]);
-    if (isPayer) return cells.every((c) => c.kind === 'open') ? { kind: 'open', value: cells.reduce((a, c) => a + (c as { value: bigint }).value, 0n) } : { kind: 'sealed' };
+    if (isPayer) return summed[k].shared;
     return extras?.total ? cellOf(extras.total[k], true) : { kind: 'hidden' };
   };
 
@@ -147,6 +148,7 @@ function Loaded({ run, extras, wallet, reload, reading }: { run: Run; extras: Ex
     reference: run.referenceHash === zeroHash ? 'none' : short(run.referenceHash),
     lines,
     total: { quoted: totalOf('quoted'), paid: totalOf('paid') },
+    displayedLineTotals: isPayer && (summed.quoted.exceedsLimit || summed.paid.exceedsLimit) ? { quoted: summed.quoted.lineSum, paid: summed.paid.lineSum } : undefined,
     answer: run.settled
       ? { word: 'Yes', note: answer?.published && answer.paidInFull ? `As of ${moment(answer.askedAt)}. It stays true: a payment cannot be undone here.` : 'It stays true: a payment cannot be undone here.', tone: 'yes' }
       : answer?.published

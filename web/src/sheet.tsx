@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { money } from './format';
+import { MAX_AMOUNT_UNITS } from './totals';
 
 /** What one reader can see of one value. `sealed`: this reader may open it and has not yet. */
 export type Cell<T> = { kind: 'open'; value: T } | { kind: 'hidden' } | { kind: 'sealed' };
@@ -31,6 +32,8 @@ export type SheetData = {
   reference: string;
   lines: SheetLine[];
   total: { quoted: Cell<bigint>; paid: Cell<bigint> };
+  /** Payer-only sum of opened line values when it exceeds the shared-total limit. */
+  displayedLineTotals?: { quoted: Cell<bigint>; paid: Cell<bigint> };
   budget?: Cell<bigint>;
   answer: { word: string; note: string; tone: 'none' | 'no' | 'yes' };
   answerActions?: ReactNode;
@@ -55,6 +58,7 @@ const Amount = ({ cell, name }: { cell: Cell<bigint>; name: string }) => (
 const wentThrough = (n: number) => (n === 0 ? 'none' : `${n} went through`);
 
 export function Sheet({ data, busy, live }: { data: SheetData; busy?: boolean; live?: boolean }) {
+  const atLimit = [data.total.quoted, data.total.paid].some((cell) => cell.kind === 'open' && cell.value === MAX_AMOUNT_UNITS);
   return (
     <article className="sheet" data-copy={data.copy} aria-busy={busy}>
       <header>
@@ -136,7 +140,7 @@ export function Sheet({ data, busy, live }: { data: SheetData; busy?: boolean; l
         <tfoot>
           <tr>
             <th scope="row" colSpan={2}>
-              Total
+              Run total
             </th>
             <td data-label="Quoted" className="num">
               <Amount cell={data.total.quoted} name="Total quoted" />
@@ -146,8 +150,19 @@ export function Sheet({ data, busy, live }: { data: SheetData; busy?: boolean; l
             </td>
             <td colSpan={2} />
           </tr>
+          {data.displayedLineTotals && <tr>
+            <th scope="row" colSpan={2}>Sum of displayed lines</th>
+            <td data-label="Quoted" className="num"><Amount cell={data.displayedLineTotals.quoted} name="Sum of displayed quotes" /></td>
+            <td data-label="Arrived" className="num"><Amount cell={data.displayedLineTotals.paid} name="Sum of displayed arrived amounts" /></td>
+            <td colSpan={2} />
+          </tr>}
         </tfoot>
       </table>
+      {atLimit && <p className="copy total-note">
+        Run totals stop at {money(MAX_AMOUNT_UNITS)} in each column. A shared total at this limit can represent a larger sum.
+        {data.displayedLineTotals && <> The separate row preserves the sum of the line values you opened.</>}
+        {' '}Each stored line amount has the same limit. Use the individual lines and the public answer to check payment status.
+      </p>}
       <p className="copy" aria-live={live ? 'polite' : undefined}>
         <strong>{data.copyName}</strong> {data.copyNote}
       </p>

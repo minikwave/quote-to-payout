@@ -3,6 +3,7 @@ import { CONTRACT, EXAMPLE_RUN, EXPLORER, NETWORK, REPOSITORY } from '../chain/c
 import recorded from '../example/recorded.json';
 import { day, moment, short } from '../format';
 import { Sheet, type Cell, type Copy, type SheetData } from '../sheet';
+import { sumVisibleAmounts } from '../totals';
 
 type Reader = 'public' | 'payer' | 'payee' | 'agent' | 'auditor';
 type Step = (typeof recorded.steps)[number];
@@ -67,8 +68,8 @@ function sheetFor(step: Step, reader: Reader): SheetData {
   const r = READERS.find((x) => x.id === reader)!;
   const seen = step.seen[reader];
   const total = seen.total;
-  // The payer opens every line, so its own total is a sum it makes itself.
-  const sum = (k: 'quoted' | 'paid') => (seen.lines.every((l) => l[k] !== null) && reader === 'payer' ? cell(seen.lines.reduce((a, l) => a + BigInt(l[k]!), 0n)) : units(total[k]));
+  const summed = { quoted: sumVisibleAmounts(seen.lines.map((line) => units(line.quoted))), paid: sumVisibleAmounts(seen.lines.map((line) => units(line.paid))) };
+  const sum = (k: 'quoted' | 'paid') => reader === 'payer' ? summed[k].shared : units(total[k]);
   return {
     copy: reader as Copy,
     copyName: r.copy,
@@ -94,6 +95,7 @@ function sheetFor(step: Step, reader: Reader): SheetData {
       };
     }),
     total: { quoted: sum('quoted'), paid: sum('paid') },
+    displayedLineTotals: reader === 'payer' && (summed.quoted.exceedsLimit || summed.paid.exceedsLimit) ? { quoted: summed.quoted.lineSum, paid: summed.paid.lineSum } : undefined,
     budget: step.agentUntil > 0 ? units(seen.budget) : undefined,
     answer: step.answer
       ? { word: step.answer.paidInFull ? 'Yes' : 'No', note: `As of ${moment(step.answer.askedAt, true)} UTC, signed by the network that decrypted it.`, tone: step.answer.paidInFull ? 'yes' : 'no' }
