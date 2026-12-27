@@ -55,7 +55,8 @@ The contract never holds money: tokens go straight from the payer to the payee. 
 | The page | seven people with their own accounts in a real browser, on a local twin of the testnet: `npm run e2e` |
 | A real wallet | MetaMask 13.61 with a new wallet that had never seen the network, on the local twin: 13 confirmations from connecting to the published answer. This found a refusal no test wallet had shown; `npm run e2e` now covers it |
 | The testnet's own service, from a browser | encrypting two amounts, and getting a public yes or no with a proof that the testnet's verifier accepts: see `web/e2e/relayer.live.ts` |
-| Not yet | the contract is not deployed, and opening a private amount on the real testnet waits for that. Other wallets than MetaMask. No audit |
+| BNB Smart Chain testnet deployment | deployed on 26 December 2026; the recorded run and transaction receipts are in `deployments/bsc-testnet.json` |
+| Still outstanding | additional wallet/mobile coverage and an independent audit. The recorded deployment run is not a claim that every check has been rerun for the latest frontend |
 
 The local twin has the chain id of the testnet, and Zama's contracts at the addresses and in the version they have there. They are the cleartext edition Zama publishes for tests: it stores plain values, and checks every signature, permission and limit like the real one. The page and the scripts run the same code on both.
 
@@ -76,7 +77,22 @@ npm run film                       # two and a half minutes of video with captio
 
 The front page needs no wallet. It shows a run recorded from the contract: `test/example.test.ts` plays it, lets five readers ask for every value after every step, and fails when the page would show anything else.
 
-## Put it on the testnet
+Frontend recovery checks are separate from the chain integration suite:
+
+```bash
+cd web
+npm run test:unit                  # transaction lifecycle, recovery and run-state rules; no network
+npm run test:frontend              # offline browser fixtures; requires Playwright Chromium
+npm run build                     # complete frontend typecheck and production bundle
+```
+
+`test:frontend` intercepts the RPC locally and uses an unsigned, synthetic wallet response. It covers run labels, cancelled selections, duplicate readers, individual agent removal, refresh recovery, stale polling and partial batches. It neither sends to a chain nor exercises the encryption service. The original `e2e` suite keeps its own local-chain configuration and excludes these fixtures.
+
+## Existing testnet deployment
+
+Quote to Payout is already deployed on BNB Smart Chain testnet (chain 97) at [`0x4d8d98E87234d8d17518C94F4895A36B9444b12a`](https://testnet.bscscan.com/address/0x4d8d98E87234d8d17518C94F4895A36B9444b12a). The deployment manifest records 26 December 2026 at 04:03:29 UTC, block 150659629 and [deployment transaction `0x820417dd34c29da4d240ef322f484947e9837783f57985f976243f94aeab7ba1`](https://testnet.bscscan.com/tx/0x820417dd34c29da4d240ef322f484947e9837783f57985f976243f94aeab7ba1). `web/src/deployment.json` points the page to this deployment and run 1.
+
+The commands below are for an intentional deployment workflow; editing or building the frontend does not require running them. A frontend build also has to be released by its static host: the copy embedded in the Receipts site is a separate artifact.
 
 ```bash
 npm run testnet:account            # an account for this only. Its key stays in .env, which git ignores
@@ -87,6 +103,20 @@ npm run testnet:source             # publishes the source on Sourcify, and write
 `npm run testnet` needs 0.01 test BNB. It opens every amount as the person it belongs to, checks that the others are refused, and writes the addresses and transactions to `deployments/bsc-testnet.json`. If a step fails, run it again: it keeps the contract. `npm run film -- --testnet` then films the page there, with six more accounts, and needs another 0.01.
 
 The page takes the address from `web/src/deployment.json`, which the script fills in. Build it with `cd web && npm run build` and put `web/dist` on any static host. Send these two headers with it and the encryption uses all cores of the visitor's computer: `Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Embedder-Policy: require-corp`.
+
+## Recovering interrupted actions
+
+Once the wallet returns a transaction hash, the page displays it immediately under **Submitted transactions**. Pending, confirmed, failed and unknown are distinct states. A timeout leaves the outcome unknown; it does not mean the transaction failed. Reconnecting the same account or refreshing the page checks saved hashes without resending. If an earlier submission resolves during a new attempt, the attempt stops so the user can review the updated run or balance first.
+
+Multi-transaction actions keep each submitted step. If a later wallet request is declined, earlier confirmations remain visible as a partially completed action. The remaining steps are never resumed automatically. A confirmed receipt says that the call succeeded, while the run's encrypted amounts still determine what actually arrived.
+
+History is scoped to this browser, network, deployment and account. It stores only public transaction hashes, account addresses, fixed action labels, available run/line IDs, timestamps and statuses. Amounts, calldata, signatures, proofs and decrypted values are not stored in the journal. Older entries and actions without a run/line target remain explicitly unidentified; a run opened just before an interrupted receipt read may require finding its ID from the transaction or run list.
+
+Before opening the wallet, the page merges current browser storage, rechecks unresolved submissions and uses a Web Lock for the account until the new hash is saved. Tabs receive storage updates, and hashes have separate storage records so an old aggregate index cannot erase another tab's transaction. Live synchronization preserves an in-progress flow; only a true page restart marks unfinished work as interrupted. These controls coordinate tabs on the same origin; they do not coordinate another device or site. Wallet submissions require available site storage and a browser context that supports Web Locks. If storage fails after a hash has already been returned, the page keeps it in memory and warns the user to keep its link.
+
+Replacements detected during the receipt wait retain both links; an already-replaced hash that a node can no longer find after a refresh remains unknown and needs review in the wallet or explorer. There is no automatic override or resubmission of an unknown transaction. Changing accounts, wallet providers or reconnecting stops subsequent unsigned steps of an old action while existing hashes continue to be tracked. Opened proof results are attached to their proof, account and provider; SDK clients are cached separately for each provider/account without changing the encryption implementation.
+
+The run shows its last successful reading and an explicit stale/error state when refresh fails. Write controls wait for a fresh reading. The run list distinguishes **No (published)**, **Asked, not published**, **Not asked yet** and **Yes**.
 
 ## What is where
 
@@ -109,7 +139,7 @@ The page takes the address from `web/src/deployment.json`, which the script fill
 | Confidential token | cUSDCMock `0xbD875FBC6048461f703691793049Da082CeF9e78` |
 | Its public side | USDCMock `0xF468c93b4F9c5Fc72698d0674B7C5c61ceD124DC`, anyone can mint |
 | ACL | `0x9Adac873Ae2f737AF011f0778305Cff0B220ac36` |
-| Quote to Payout | not deployed yet |
+| Quote to Payout | `0x4d8d98E87234d8d17518C94F4895A36B9444b12a` |
 
 ## Who makes it
 

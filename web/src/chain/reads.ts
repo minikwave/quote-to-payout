@@ -29,7 +29,7 @@ export type Order = {
   paid: Hex;
   viewers: readonly Address[];
 };
-export type Answer = { id: bigint; askedAt: number; orders: number; published: boolean; paidInFull: boolean; handle: Hex };
+export type Answer = { id: bigint; runId: bigint; askedAt: number; orders: number; published: boolean; paidInFull: boolean; handle: Hex };
 export type Run = {
   id: bigint;
   payer: Address;
@@ -70,7 +70,7 @@ export async function readRun(id: bigint): Promise<Run> {
 
 export async function readAnswer(id: bigint): Promise<Answer> {
   const a = await publicClient.readContract({ ...at(), functionName: 'getAnswer', args: [id] });
-  return { id, askedAt: a.askedAt, orders: a.orders, published: a.published, paidInFull: a.paidInFull, handle: a.value };
+  return { id, runId: BigInt(a.runId), askedAt: a.askedAt, orders: a.orders, published: a.published, paidInFull: a.paidInFull, handle: a.value };
 }
 
 /** What an account was given on a run besides its own lines. */
@@ -105,7 +105,13 @@ export async function readLatestRuns(n: number) {
   const c = at();
   const count = await publicClient.readContract({ ...c, functionName: 'runCount' });
   const ids = Array.from({ length: Math.min(n, count) }, (_, i) => BigInt(count - i));
-  return Promise.all(ids.map(async (id) => ({ id, ...(await publicClient.readContract({ ...c, functionName: 'getRun', args: [id] })) })));
+  return Promise.all(ids.map(async (id) => {
+    const [run, latest] = await Promise.all([
+      publicClient.readContract({ ...c, functionName: 'getRun', args: [id] }),
+      publicClient.readContract({ ...c, functionName: 'latestAnswer', args: [id] }),
+    ]);
+    return { id, ...run, answer: latest === 0 ? null : await readAnswer(BigInt(latest)) };
+  }));
 }
 
 let addresses: Promise<{ token: Address; underlying: Address }> | undefined;

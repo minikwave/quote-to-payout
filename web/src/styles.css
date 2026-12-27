@@ -222,3 +222,11 @@ main > .wide { margin-top: 2.2rem; }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; }
 }
+/* Public transaction recovery and freshness information must fit a narrow phone. */
+.transaction-history { margin: 1.5rem auto; padding: 1rem; border: 1px solid currentColor; }
+.transaction-history details { margin-top: 1rem; }
+.transaction-history li { margin-block: .75rem; }
+.transaction-hash { display: block; overflow-wrap: anywhere; font-size: .85em; }
+.read-status { display: flex; flex-wrap: wrap; align-items: baseline; gap: .5rem 1rem; margin-block: 1rem; font-size: .9em; }
+.read-status p { margin: 0; }
+.read-status[data-stale="true"] { padding: .75rem; border: 1px solid currentColor; }

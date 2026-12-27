@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { CONTRACT } from '../chain/config';
 import { fheFor } from '../chain/fhe';
 import { readProof } from '../chain/reads';
+import type { Wallet } from '../chain/wallet';
+import { sameWallet } from '../chain/wallet-scope';
 import { moment, money, nameOf, same, short } from '../format';
 import { ConnectButtons, Progress } from '../parts';
 import { useLoad, useSession, useTask } from '../session';
@@ -9,11 +11,12 @@ import { useLoad, useSession, useTask } from '../session';
 export function ProofPage({ id }: { id: bigint }) {
   const { wallet } = useSession();
   const { value: p, error } = useLoad(() => readProof(id), [id]);
-  const [answer, setAnswer] = useState<boolean>();
+  const [opened, setOpened] = useState<{ wallet: Wallet; proof: bigint; value: boolean }>();
   const task = useTask();
   if (p === undefined) return <main className="narrow"><p role="status">{error ?? 'Reading the proof…'}</p></main>;
   if (p === null) return <main className="narrow"><h1>There is no proof {String(id)}</h1></main>;
   const mayOpen = same(wallet?.address, p.verifier) || same(wallet?.address, p.payee);
+  const answer = mayOpen && opened?.proof === id && sameWallet(opened.wallet, wallet) ? opened.value : undefined;
   return (
     <main className="narrow">
       <h1>
@@ -37,7 +40,7 @@ export function ProofPage({ id }: { id: bigint }) {
               onClick={() =>
                 void task.run('Opening the answer. The wallet asks for a signature, not a payment…', async () => {
                   const values = await (await fheFor(wallet)).open([{ handle: p.handle, contract: CONTRACT! }]);
-                  setAnswer(values.get(p.handle) as boolean);
+                  setOpened({ wallet, proof: id, value: values.get(p.handle) as boolean });
                 })
               }
             >

@@ -3,24 +3,39 @@ import { QUOTE_TO_PAYOUT } from './abi';
 import { CONTRACT } from './config';
 import { fheFor } from './fhe';
 import { MONEY_ABI, publicClient, readAnswer, TOKEN_ABI, tokens } from './reads';
-import { useOurChain, type Wallet } from './wallet';
+import { activeWallet, checkWalletAccount, useOurChain, type Wallet } from './wallet';
+import { transactions } from './transactions';
+import type { Action, Target } from './transaction-journal';
 
 /** Try the call first, so a refusal is explained before the wallet opens. Then send it and wait for it. */
-async function send(w: Wallet, call: { address: Address; abi: Abi | readonly unknown[]; functionName: string; args: readonly unknown[] }) {
-  await useOurChain(w.provider);
-  const { request } = await publicClient.simulateContract({ ...call, account: w.address } as Parameters<typeof publicClient.simulateContract>[0]);
-  const hash = await w.client.writeContract({ ...request, account: w.client.account } as Parameters<typeof w.client.writeContract>[0]);
-  const receipt = await publicClient.waitForTransactionReceipt({ hash });
-  if (receipt.status !== 'success') throw new Error('The transaction was refused by the network.');
-  return receipt;
+async function send(w: Wallet, call: { address: Address; abi: Abi | readonly unknown[]; functionName: Action; args: readonly unknown[] }, target?: Target) {
+  activeWallet.assert(w);
+  return transactions.submit({
+    account: w.address, action: call.functionName, target,
+    send: async () => {
+      activeWallet.assert(w);
+      await useOurChain(w.provider);
+      await checkWalletAccount(w);
+      const { request } = await publicClient.simulateContract({ ...call, account: w.address } as Parameters<typeof publicClient.simulateContract>[0]);
+      await checkWalletAccount(w);
+      return w.client.writeContract({ ...request, account: w.client.account } as Parameters<typeof w.client.writeContract>[0]);
+    },
+    wait: (hash, onReplaced) => publicClient.waitForTransactionReceipt({ hash, onReplaced, timeout: 120_000 }),
+  });
 }
-const q2p = (w: Wallet, functionName: string, args: readonly unknown[]) => send(w, { address: CONTRACT!, abi: QUOTE_TO_PAYOUT, functionName, args });
+const q2p = (w: Wallet, functionName: Action, args: readonly unknown[], target?: Target) => {
+  if (!target && ['accept', 'cancel', 'pay', 'addViewer'].includes(functionName)) target = { orderIds: [String(args[0])] };
+  if (!target && ['payShortfalls', 'proveAtLeast'].includes(functionName)) target = { orderIds: (args[0] as bigint[]).map(String) };
+  if (!target && ['requestAnswer', 'shareRunTotal'].includes(functionName)) target = { runId: String(args[0]) };
+  return send(w, { address: CONTRACT!, abi: QUOTE_TO_PAYOUT, functionName, args }, target);
+};
 
 /** The number a transaction made. Others use the contract too, so the newest number may be someone else's. */
 function numberFrom(receipt: TransactionReceipt, eventName: 'RunOpened' | 'AnswerRequested' | 'AtLeastProved'): bigint {
   const [event] = parseEventLogs({ abi: QUOTE_TO_PAYOUT, logs: receipt.logs.filter((l) => l.address.toLowerCase() === CONTRACT!.toLowerCase()), eventName });
   if (!event) throw new Error('It went through, but its number could not be read. Look for it in the list of runs.');
   const { args } = event;
+  if ('runId' in args && eventName === 'RunOpened') transactions.identify(receipt.transactionHash, { runId: String(args.runId) });
   return 'proofId' in args ? args.proofId : 'answerId' in args ? args.answerId : args.runId;
 }
 
@@ -58,7 +73,7 @@ export const askPublicly = async (w: Wallet, runId: bigint) => numberFrom(await 
 export async function publishAnswer(w: Wallet, answerId: bigint) {
   const a = await readAnswer(answerId);
   const { value, proof } = await (await fheFor(w)).openPublic(a.handle);
-  await q2p(w, 'publishAnswer', [answerId, value, proof]);
+  await q2p(w, 'publishAnswer', [answerId, value, proof], { runId: String(a.runId) });
   return value;
 }
 
@@ -82,7 +97,7 @@ const REFUSALS: Record<string, string> = {
 
 /** The same for the encryption library, by its error codes. */
 const ZAMA: Record<string, string> = {
-  SIGNING_REJECTED: 'You stopped it in the wallet. Nothing was sent.',
+  SIGNING_REJECTED: 'You declined the current wallet request. Earlier submitted transactions, if any, remain in the transaction history.',
   NOT_ENTITLED: 'This account may not open that value.',
   NO_CIPHERTEXT: 'The network has not finished computing this value. Try again in a minute.',
   RELAYER_REQUEST_FAILED: 'The decryption service did not answer in time. Try again in a minute.',
@@ -96,16 +111,16 @@ const NOT_SHARED = 'The wallet does not let this page use the account on this ne
 /** What went wrong, in a sentence that says what to do about it. */
 export function inWords(e: unknown): string {
   if (e instanceof BaseError) {
-    if (e.walk((x) => x instanceof UserRejectedRequestError)) return 'You stopped it in the wallet. Nothing was sent.';
+    if (e.walk((x) => x instanceof UserRejectedRequestError)) return 'You declined the current wallet request. Earlier submitted transactions, if any, remain in the transaction history.';
     if (e.walk((x) => x instanceof UnauthorizedProviderError)) return NOT_SHARED;
     const reverted = e.walk((x) => x instanceof ContractFunctionRevertedError) as ContractFunctionRevertedError | null;
     const name = reverted?.data?.errorName;
     if (name) return REFUSALS[name] ?? `The contract refused: ${name}.`;
     return e.shortMessage;
   }
-  const err = e as { code?: number | string; message?: string };
+  const err = (e ?? {}) as { code?: number | string; message?: string };
   if (typeof err.code === 'string' && ZAMA[err.code]) return ZAMA[err.code]!;
   if (err.code === 4100) return NOT_SHARED;
-  if (err.code === 4001 || /reject|denied/i.test(err.message ?? '')) return 'You stopped it in the wallet. Nothing was sent.';
-  return err.message || 'Something went wrong. Nothing was changed.';
+  if (err.code === 4001) return 'You declined the current wallet request. Earlier submitted transactions, if any, remain in the transaction history.';
+  return err.message || 'The action stopped. Review any submitted transactions before trying again.';
 }

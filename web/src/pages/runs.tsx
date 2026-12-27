@@ -1,13 +1,15 @@
 import { useState } from 'react';
 import { readLatestRuns } from '../chain/reads';
 import { day, nameOf, same, short } from '../format';
-import { Field } from '../parts';
+import { Field, ReadStatus } from '../parts';
 import { useLoad, useSession } from '../session';
+import { publicAnswerLabel } from './run-state';
 
 export function RunsPage() {
   const { wallet } = useSession();
   const [text, setText] = useState('');
-  const { value: runs, error } = useLoad(() => readLatestRuns(20), []);
+  const reading = useLoad(() => readLatestRuns(20), []);
+  const { value: runs, error } = reading;
   const wanted = /^\d+$/.test(text.trim()) ? text.trim() : null;
   return (
     <main className="narrow">
@@ -25,6 +27,7 @@ export function RunsPage() {
           Open this run
         </button>
       </form>
+      <ReadStatus reading={reading} />
       {!runs ? (
         <p role="status">{error ?? 'Reading the newest runs…'}</p>
       ) : runs.length === 0 ? (
@@ -55,7 +58,7 @@ export function RunsPage() {
                   </td>
                   <td>{r.orders}</td>
                   <td>{day(r.dueAt)}</td>
-                  <td>{r.settled ? 'yes' : 'not published'}</td>
+                  <td>{publicAnswerLabel(r.settled, r.answer)}</td>
                 </tr>
               ))}
             </tbody>

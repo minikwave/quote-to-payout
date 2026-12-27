@@ -140,5 +140,5 @@ test('a wallet that has never seen the network', async ({ browser }) => {
 
   const unwilling = await as(browser, 'outsider', '#/money', 'no');
   await unwilling.getByRole('button', { name: 'Get 10,000 test USDC' }).click();
-  await expect(unwilling.getByText('You stopped it in the wallet. Nothing was sent.')).toBeVisible();
+  await expect(unwilling.getByText('You declined the current wallet request. Earlier submitted transactions, if any, remain in the transaction history.')).toBeVisible();
 });
