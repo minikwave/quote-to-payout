@@ -1,4 +1,5 @@
 import { isAddress, parseUnits, type Address } from 'viem';
+import { MAX_AMOUNT_UNITS } from './totals';
 
 export const DECIMALS = 6;
 
@@ -9,13 +10,12 @@ export function money(units: bigint): string {
   return `${whole}.${s.slice(-DECIMALS).replace(/0{1,4}$/, '')}`;
 }
 
-const MAX = 2n ** 64n - 1n;
 /** What someone typed as an amount, or null when it is not one. */
 export function amount(text: string): bigint | null {
   const t = text.trim().replace(/,/g, '');
   if (!/^\d+(\.\d{1,6})?$/.test(t)) return null;
   const v = parseUnits(t, DECIMALS);
-  return v <= MAX ? v : null;
+  return v <= MAX_AMOUNT_UNITS ? v : null;
 }
 
 export const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;

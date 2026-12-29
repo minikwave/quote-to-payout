@@ -110,6 +110,8 @@ main > .sheet { max-width: 60rem; }
 
 .value { position: relative; display: inline-block; width: 6rem; height: 1.5rem; line-height: 1.5rem; vertical-align: top; text-align: right; }
 .figure { font-weight: 600; white-space: nowrap; }
+.value[data-open='true'] { width: auto; min-width: 0; max-width: 100%; height: auto; min-height: 1.5rem; }
+.value[data-open='true'] .figure { white-space: normal; overflow-wrap: anywhere; }
 .yes-no .value { width: 3.1rem; }
 [data-short='true'] .figure { color: var(--short); font-weight: 760; }
 .tint { background: url('./assets/tint.svg') 0 0 / 132px 33px; }
@@ -222,3 +224,11 @@ main > .wide { margin-top: 2.2rem; }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; }
 }
+/* Public transaction recovery and freshness information must fit a narrow phone. */
+.transaction-history { margin: 1.5rem auto; padding: 1rem; border: 1px solid currentColor; }
+.transaction-history details { margin-top: 1rem; }
+.transaction-history li { margin-block: .75rem; }
+.transaction-hash { display: block; overflow-wrap: anywhere; font-size: .85em; }
+.read-status { display: flex; flex-wrap: wrap; align-items: baseline; gap: .5rem 1rem; margin-block: 1rem; font-size: .9em; }
+.read-status p { margin: 0; }
+.read-status[data-stale="true"] { padding: .75rem; border: 1px solid currentColor; }

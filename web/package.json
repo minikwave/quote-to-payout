@@ -8,7 +8,9 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "test:unit": "node --experimental-strip-types --test tests/*.test.mjs",
+    "test:frontend": "playwright test --config playwright.frontend.config.ts"
   },
   "dependencies": {
     "@fontsource-variable/archivo": "^5.3.1",
@@ -19,6 +21,7 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.63.0",
+    "@types/node": "^22.20.8",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.4.0",

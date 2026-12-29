@@ -3,6 +3,7 @@ import { defineConfig } from '@playwright/test';
 /** Needs scripts/local-chain.mjs running; `npm run e2e` in the root starts everything. */
 export default defineConfig({
   testDir: './e2e',
+  testIgnore: 'frontend.spec.ts',
   timeout: 90_000,
   expect: { timeout: 20_000 },
   workers: 1,

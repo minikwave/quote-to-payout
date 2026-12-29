@@ -7,6 +7,7 @@ import type { Wallet } from '../chain/wallet';
 import { address, amount, money, nameOf, remember, same } from '../format';
 import { Field, NeedsWallet, Progress } from '../parts';
 import { useLoad, useSession, useTask } from '../session';
+import { checkNewRunAmounts, MAX_AMOUNT_UNITS } from '../totals';
 
 type Row = { key: number; to: string; name: string; text: string };
 let next = 1;
@@ -44,8 +45,9 @@ function Form({ wallet }: { wallet: Wallet }) {
   // Until the end of the chosen day, where the person is.
   const dueAt = Math.floor(new Date(`${due}T23:59:59`).getTime() / 1000);
   const dueError = !Number.isFinite(dueAt) || dueAt * 1000 <= Date.now() ? 'Choose a day that is still to come.' : undefined;
-  const ok = used.length > 0 && checked.every((c) => !c.to && !c.text) && !dueError;
-  const total = used.reduce((a, r) => a + (amount(r.text) ?? 0n), 0n);
+  const total = checkNewRunAmounts(used.map((r) => amount(r.text)));
+  const totalError = total.exceedsLimit ? `A run can total up to ${money(MAX_AMOUNT_UNITS)}. Reduce the amounts or split them into separate runs.` : undefined;
+  const ok = total.reason === null && checked.every((c) => !c.to && !c.text) && !dueError;
   const set = (key: number, change: Partial<Row>) => setRows((all) => all.map((r) => (r.key === key ? { ...r, ...change } : r)));
 
   return (
@@ -92,9 +94,10 @@ function Form({ wallet }: { wallet: Wallet }) {
               Add a line
             </button>
             <span>
-              {used.length} {used.length === 1 ? 'line' : 'lines'}, {money(total)} in all. Names stay in this browser.
+              {used.length} {used.length === 1 ? 'line' : 'lines'}, {money(total.lineSum)} in valid amounts entered. Names stay in this browser.
             </span>
           </p>
+          {totalError && <p id="run-total-error" className="warning" role="status">{totalError}</p>}
         </div>
       </section>
       <section className="ruled">
@@ -115,7 +118,7 @@ function Form({ wallet }: { wallet: Wallet }) {
         </p>
       )}
       <p className="actions">
-        <button type="submit" disabled={task.busy}>
+        <button type="submit" disabled={task.busy || !!totalError} aria-describedby={totalError ? 'run-total-error' : undefined}>
           Encrypt and open the run
         </button>
       </p>

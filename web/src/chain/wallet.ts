@@ -1,8 +1,10 @@
 import { createWalletClient, custom, getAddress, numberToHex, type Account, type Address, type Chain, type CustomTransport, type EIP1193Provider, type WalletClient } from 'viem';
 import { CHAIN, EXPLORER } from './config';
+import { activeScope, checkSelectedAccount } from './wallet-scope';
 
 export type Wallet = { address: Address; provider: EIP1193Provider; client: WalletClient<CustomTransport, Chain, Account> };
 export type WalletChoice = { id: string; name: string; icon?: string; provider: EIP1193Provider };
+export const activeWallet = activeScope<Wallet>();
 
 const found = new Map<string, WalletChoice>();
 const listeners = new Set<() => void>();
@@ -75,11 +77,16 @@ function askingAgain(provider: EIP1193Provider): EIP1193Provider {
 }
 
 export async function connect(choice: WalletChoice): Promise<Wallet> {
-  const [address] = await choice.provider.request({ method: 'eth_requestAccounts' });
-  if (!address) throw new Error('The wallet shared no account.');
+  const shared = await choice.provider.request({ method: 'eth_requestAccounts' });
+  if (!shared[0]) throw new Error('The wallet shared no account.');
   await useOurChain(choice.provider);
+  // A network/permission switch can change the selected account before a listener exists.
+  const [address] = await choice.provider.request({ method: 'eth_accounts' });
+  if (!address) throw new Error('The wallet shared no account on this network. Connect it again.');
   return asWallet(choice.provider, address);
 }
+
+export const checkWalletAccount = (wallet: Wallet) => checkSelectedAccount(wallet, activeWallet, () => wallet.provider.request({ method: 'eth_accounts' }));
 
 /** The accounts a wallet already shares with this page, without asking. */
 export async function known(choice: WalletChoice): Promise<Wallet | undefined> {

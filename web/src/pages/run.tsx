@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { zeroHash, type Address, type Hex } from 'viem';
-import { accept, addViewer, askPublicly, cancel, inWords, pay, payShortfalls, prove, publishAnswer, setAgent, shareTotals } from '../chain/actions';
+import { accept, addViewer, askPublicly, cancel, inWords, pay, payShortfalls, prove, publishAnswer, removeAgent, setAgent, shareTotals } from '../chain/actions';
 import { CONTRACT, EXPLORER, MAX_PAID_AT_ONCE, MAX_VIEWERS } from '../chain/config';
 import { fheFor } from '../chain/fhe';
 import { readAgent, readExtras, readMoney, readRun, type Order, type Run } from '../chain/reads';
 import type { Wallet } from '../chain/wallet';
 import { address, amount, day, moment, money, nameOf, same, short } from '../format';
-import { ConnectButtons, Field, Progress } from '../parts';
+import { ConnectButtons, Field, Progress, ReadStatus, type Reading } from '../parts';
 import { useLoad, useSession, useTask, type Task } from '../session';
 import { Sheet, type Cell, type Copy, type SheetData } from '../sheet';
+import { liveSelection, mayAsk } from './run-state';
+import { runTotals } from '../totals';
 
 type Opened = ReadonlyMap<Hex, bigint | boolean>;
 type Extras = Awaited<ReturnType<typeof readExtras>>;
@@ -18,26 +20,30 @@ const label = (o: Order) => nameOf(o.payee) ?? short(o.payee);
 export function RunPage({ id }: { id: bigint }) {
   const { wallet } = useSession();
   const me = wallet?.address;
-  const { value, error, reload } = useLoad(async () => {
+  const reading = useLoad(async () => {
     const run = await readRun(id);
     return { run, extras: me ? await readExtras(run, me) : null, for: me };
   }, [id, me]);
+  const { value, error, reload, loading } = reading;
 
   // Other people act on the same run. Look again now and then while someone is looking.
   useEffect(() => {
-    const t = setInterval(() => document.visibilityState === 'visible' && reload(), 12_000);
-    return () => clearInterval(t);
-  }, [reload]);
+    const refresh = () => { if (!loading && document.visibilityState === 'visible') reload(); };
+    const t = setInterval(refresh, 12_000);
+    document.addEventListener('visibilitychange', refresh);
+    return () => { clearInterval(t); document.removeEventListener('visibilitychange', refresh); };
+  }, [reload, loading]);
 
-  if (!value) return <main><p role="status">{error ?? 'Reading the run…'}</p></main>;
+  if (!value) return <main><p role="status">{error ?? 'Reading the run…'}</p>{error && <ReadStatus reading={reading} />}</main>;
   // Between two accounts, the old one's extras must not show.
   const extras = value.for === me ? value.extras : null;
-  return <Loaded key={`${id}-${me}`} run={value.run} extras={extras} wallet={wallet} reload={reload} />;
+  return <Loaded key={`${id}-${me}`} run={value.run} extras={extras} wallet={wallet} reload={reload} reading={reading} />;
 }
 
-function Loaded({ run, extras, wallet, reload }: { run: Run; extras: Extras | null; wallet: Wallet | undefined; reload(): void }) {
+function Loaded({ run, extras, wallet, reload, reading }: { run: Run; extras: Extras | null; wallet: Wallet | undefined; reload(): void; reading: Reading }) {
   const me = wallet?.address;
-  const task = useTask();
+  const work = useTask();
+  const task = { ...work, busy: work.busy || reading.stale || reading.loading };
   const [opened, setOpened] = useState<Opened>(new Map());
   const [wantsOpen, setWantsOpen] = useState(false);
   const now = Date.now() / 1000;
@@ -116,9 +122,9 @@ function Loaded({ run, extras, wallet, reload }: { run: Run; extras: Extras | nu
         ) : undefined,
     };
   });
+  const summed = runTotals(lines);
   const totalOf = (k: 'quoted' | 'paid'): Cell<bigint> => {
-    const cells = lines.filter((l) => !l.cancelled).map((l) => l[k]);
-    if (isPayer) return cells.every((c) => c.kind === 'open') ? { kind: 'open', value: cells.reduce((a, c) => a + (c as { value: bigint }).value, 0n) } : { kind: 'sealed' };
+    if (isPayer) return summed[k].shared;
     return extras?.total ? cellOf(extras.total[k], true) : { kind: 'hidden' };
   };
 
@@ -131,7 +137,7 @@ function Loaded({ run, extras, wallet, reload }: { run: Run; extras: Extras | nu
     agent: ['Agent’s copy.', 'You may pay these lines and can open none of them.'],
     public: ['Public copy.', me ? 'This account was not given access to any amount.' : 'What the chain shows to everybody.'],
   };
-  const canAsk = isPayer || (mine.length > 0 && now >= run.dueAt);
+  const canAsk = mayAsk(run, me, now);
   const data: SheetData = {
     copy,
     copyName: names[copy][0],
@@ -142,6 +148,7 @@ function Loaded({ run, extras, wallet, reload }: { run: Run; extras: Extras | nu
     reference: run.referenceHash === zeroHash ? 'none' : short(run.referenceHash),
     lines,
     total: { quoted: totalOf('quoted'), paid: totalOf('paid') },
+    displayedLineTotals: isPayer && (summed.quoted.exceedsLimit || summed.paid.exceedsLimit) ? { quoted: summed.quoted.lineSum, paid: summed.paid.lineSum } : undefined,
     answer: run.settled
       ? { word: 'Yes', note: answer?.published && answer.paidInFull ? `As of ${moment(answer.askedAt)}. It stays true: a payment cannot be undone here.` : 'It stays true: a payment cannot be undone here.', tone: 'yes' }
       : answer?.published
@@ -181,6 +188,7 @@ function Loaded({ run, extras, wallet, reload }: { run: Run; extras: Extras | nu
           )}
         </p>
       </div>
+      <ReadStatus reading={reading} />
       {!wallet ? (
         <div className="notice">
           <p>This is the public copy. Connect the account you are paid with, or pay with, to open your part.</p>
@@ -257,19 +265,25 @@ function LinePicker({ orders, value, onChange, id }: { orders: Order[]; value: s
 }
 
 function PayerDesk({ run, live, lines, wallet, task, act, opened, open }: { run: Run; live: Order[]; lines: SheetData['lines']; wallet: Wallet; task: Task; act: Act; opened: Opened; open(items: Array<{ handle: Hex; contract: Address }>): Promise<void> }) {
-  const [line, setLine] = useState(String(live[0]?.id ?? ''));
+  const [chosenLine, setLine] = useState(String(live[0]?.id ?? ''));
+  const line = liveSelection(live, chosenLine);
   const [text, setText] = useState('');
   const [agent, setAgentText] = useState('');
   const [budget, setBudget] = useState('');
   const [auditor, setAuditor] = useState('');
   const [reader, setReader] = useState('');
-  const [readerLine, setReaderLine] = useState(String(live[0]?.id ?? ''));
+  const [chosenReaderLine, setReaderLine] = useState(String(live[0]?.id ?? ''));
+  const readerLine = liveSelection(live, chosenReaderLine);
+  const sameLine = line === chosenLine;
+  const sameReaderLine = readerLine === chosenReaderLine;
+  useEffect(() => { if (!sameLine) { setLine(line); setText(''); } }, [sameLine, line]);
+  useEffect(() => { if (!sameReaderLine) { setReaderLine(readerLine); setReader(''); } }, [sameReaderLine, readerLine]);
   const agentAt = address(agent);
   // Read again with the run: the agent's payments leave a new, smaller budget behind.
-  const { value: agentNow, reload: reloadAgent } = useLoad(async () => (agentAt ? readAgent(wallet.address, agentAt) : null), [agentAt, wallet.address, run]);
+  const agentReading = useLoad(async () => (agentAt ? readAgent(wallet.address, agentAt) : null), [agentAt, wallet.address, run]);
+  const { value: agentNow, reload: reloadAgent } = agentReading;
   const { value: allowed } = useLoad(async () => (await readMoney(wallet.address)).allowed, [wallet.address]);
-  if (live.length === 0) return null;
-  const sum = amount(text);
+  const sum = sameLine ? amount(text) : null;
   const limit = amount(budget);
   const droppable = live.filter((o) => !o.accepted && o.payments === 0);
   const current = lines.find((l) => l.key === line);
@@ -281,7 +295,7 @@ function PayerDesk({ run, live, lines, wallet, task, act, opened, open }: { run:
           The contract may not move your private money yet, so a payment would be refused. <a href="#/money">Allow it</a>
         </p>
       )}
-      <section className="ruled">
+      {live.length > 0 && <section className="ruled">
         <h2>Pay</h2>
         <div>
           <p>The contract can work out what is still short and pay exactly that. If your private balance is too low, the transaction goes through and nothing moves. The “Arrived” column tells you.</p>
@@ -290,19 +304,19 @@ function PayerDesk({ run, live, lines, wallet, task, act, opened, open }: { run:
             className="inline"
             onSubmit={(e) => {
               e.preventDefault();
-              if (sum) act('Encrypting the amount, then paying…', () => pay(wallet, BigInt(line), sum), 'The payment went through. See “Arrived” for what moved.');
+              if (sum && line) act('Encrypting the amount, then paying…', () => pay(wallet, BigInt(line), sum), 'The payment went through. See “Arrived” for what moved.');
             }}
           >
             <Field label="Or pay one line">{(p) => <LinePicker id={p.id} orders={live} value={line} onChange={setLine} />}</Field>
             <Field label="Amount" hint={current?.short.kind === 'open' ? `Short by ${money(current.short.value)}` : undefined} error={text && !sum ? 'Enter an amount, such as 300.' : undefined}>
-              {(p) => <input {...p} inputMode="decimal" autoComplete="off" value={text} onChange={(e) => setText(e.target.value)} />}
+              {(p) => <input {...p} inputMode="decimal" autoComplete="off" value={sameLine ? text : ''} onChange={(e) => setText(e.target.value)} />}
             </Field>
-            <button type="submit" className="quiet" disabled={task.busy || !sum}>
+            <button type="submit" className="quiet" disabled={task.busy || !sum || !line}>
               Pay this amount
             </button>
           </form>
         </div>
-      </section>
+      </section>}
       <section className="ruled">
         <h2>Let an agent pay</h2>
         <div>
@@ -326,8 +340,11 @@ function PayerDesk({ run, live, lines, wallet, task, act, opened, open }: { run:
             <button type="submit" className="quiet" disabled={task.busy || !agentAt || !limit}>
               Give this budget
             </button>
+            {active && <button type="button" className="quiet" disabled={task.busy || agentReading.loading || agentReading.stale} onClick={() => {
+              if (agentAt) act('Removing this agent…', async () => { await removeAgent(wallet, agentAt); reloadAgent(); }, 'This agent can no longer pay from your account. Other agents keep their permissions.');
+            }}>Remove this agent</button>}
             {active && !opened.has(active.budget) && (
-              <button type="button" className="link" disabled={task.busy} onClick={() =>
+              <button type="button" className="link" disabled={task.busy || agentReading.loading || agentReading.stale} onClick={() =>
                   void task.run('Opening the budget…', async () => {
                     // The agent may have paid since this page last looked.
                     const { budget: handle } = await readAgent(wallet.address, agentAt!);
@@ -339,9 +356,10 @@ function PayerDesk({ run, live, lines, wallet, task, act, opened, open }: { run:
               </button>
             )}
           </form>
+          {agentAt && agentReading.error && <ReadStatus reading={agentReading} />}
         </div>
       </section>
-      <section className="ruled">
+      {live.length > 0 && <section className="ruled">
         <h2>Show someone</h2>
         <div>
           {live.length > 1 && (
@@ -361,9 +379,9 @@ function PayerDesk({ run, live, lines, wallet, task, act, opened, open }: { run:
               </button>
             </form>
           )}
-          <AddReader orders={live} line={readerLine} setLine={setReaderLine} reader={reader} setReader={setReader} wallet={wallet} task={task} act={act} />
+          <AddReader orders={live} line={readerLine} setLine={setReaderLine} reader={sameReaderLine ? reader : ''} setReader={setReader} wallet={wallet} task={task} act={act} />
         </div>
-      </section>
+      </section>}
       {droppable.length > 0 && (
         <section className="ruled">
           <h2>Cancel a line</h2>
@@ -385,20 +403,22 @@ function PayerDesk({ run, live, lines, wallet, task, act, opened, open }: { run:
 
 function AddReader({ orders, line, setLine, reader, setReader, wallet, task, act }: { orders: Order[]; line: string; setLine(v: string): void; reader: string; setReader(v: string): void; wallet: Wallet; task: Task; act: Act }) {
   const to = address(reader);
-  const full = (orders.find((o) => String(o.id) === line)?.viewers.length ?? 0) >= MAX_VIEWERS;
+  const selected = orders.find((o) => !o.cancelled && String(o.id) === line);
+  const full = (selected?.viewers.length ?? 0) >= MAX_VIEWERS;
+  const duplicate = !!to && !!selected && (same(to, selected.payee) || same(to, wallet.address) || selected.viewers.some((v) => same(v, to)));
   return (
     <form
       className="inline"
       onSubmit={(e) => {
         e.preventDefault();
-        if (to) act('Adding the reader…', () => addViewer(wallet, BigInt(line), to), 'They can open that line now, and after later payments.');
+        if (to && selected && !full && !duplicate) act('Adding the reader…', () => addViewer(wallet, selected.id, to), 'They can open that line now, and after later payments.');
       }}
     >
       {orders.length > 1 && <Field label="One line">{(p) => <LinePicker id={p.id} orders={orders} value={line} onChange={setLine} />}</Field>}
-      <Field label={orders.length > 1 ? 'to this reader' : 'Your line, to this reader'} hint={full ? 'This line has as many readers as it can have.' : 'This cannot be taken back.'} error={reader && !to ? 'This is not an address.' : undefined}>
+      <Field label={orders.length > 1 ? 'to this reader' : 'Your line, to this reader'} hint={duplicate ? 'This account can already read this line.' : full ? 'This line has as many readers as it can have.' : 'This cannot be taken back.'} error={reader && !to ? 'This is not an address.' : undefined}>
         {(p) => <input {...p} spellCheck={false} autoComplete="off" placeholder="0x…" value={reader} onChange={(e) => setReader(e.target.value)} />}
       </Field>
-      <button type="submit" className="quiet" disabled={task.busy || !to || full}>
+      <button type="submit" className="quiet" disabled={task.busy || !to || !selected || full || duplicate}>
         Add the reader
       </button>
     </form>
@@ -410,7 +430,10 @@ function PayeeDesk({ mine, wallet, task, act }: { mine: Order[]; wallet: Wallet;
   const [to, setTo] = useState('');
   const [link, setLink] = useState<string>();
   const [reader, setReader] = useState('');
-  const [line, setLine] = useState(String(mine[0]?.id ?? ''));
+  const [chosenLine, setLine] = useState(String(mine[0]?.id ?? ''));
+  const line = liveSelection(mine, chosenLine);
+  const sameLine = line === chosenLine;
+  useEffect(() => { if (!sameLine) { setLine(line); setReader(''); } }, [sameLine, line]);
   if (mine.length === 0) return null;
   const sum = amount(text);
   const verifier = address(to);
@@ -451,7 +474,7 @@ function PayeeDesk({ mine, wallet, task, act }: { mine: Order[]; wallet: Wallet;
       <section className="ruled">
         <h2>Show someone your line</h2>
         <div>
-          <AddReader orders={mine} line={line} setLine={setLine} reader={reader} setReader={setReader} wallet={wallet} task={task} act={act} />
+          <AddReader orders={mine} line={line} setLine={setLine} reader={sameLine ? reader : ''} setReader={setReader} wallet={wallet} task={task} act={act} />
         </div>
       </section>
     </>

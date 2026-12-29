@@ -1,12 +1,15 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { inWords } from './chain/actions';
-import { asWallet, connect, known, wallets, watchWallets, type Wallet, type WalletChoice } from './chain/wallet';
+import { activeWallet, asWallet, connect, known, wallets, watchWallets, type Wallet, type WalletChoice } from './chain/wallet';
+import { transactions } from './chain/transactions';
+import { operationSummary } from './chain/transaction-journal';
 
 type Session = {
   wallet: Wallet | undefined;
   choices: WalletChoice[];
   connectTo(choice: WalletChoice): Promise<void>;
   error: string | undefined;
+  connecting: boolean;
 };
 const Context = createContext<Session | undefined>(undefined);
 const LAST = 'q2p.wallet';
@@ -15,6 +18,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const choices = useSyncExternalStore(watchWallets, wallets);
   const [wallet, setWallet] = useState<Wallet>();
   const [error, setError] = useState<string>();
+  const [connecting, setConnecting] = useState(false);
+  const connection = useRef(0);
+  const connected = useRef<Wallet | undefined>(undefined);
+  const adopt = useCallback((next: Wallet | undefined) => {
+    connected.current = next;
+    activeWallet.set(next);
+    setWallet(next);
+  }, []);
 
   // Come back to the wallet used last time, if it still shares an account. Nothing pops up.
   useEffect(() => {
@@ -26,34 +37,46 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       /* private window */
     }
     const choice = choices.find((c) => c.name === last);
-    if (choice) known(choice).then((w) => w && setWallet((old) => old ?? w), () => undefined);
-  }, [choices, wallet]);
+    const generation = connection.current;
+    let current = true;
+    if (choice) known(choice).then((w) => { if (current && generation === connection.current && w && !connected.current) adopt(w); }, () => undefined);
+    return () => { current = false; };
+  }, [choices, wallet, adopt]);
 
   useEffect(() => {
     if (!wallet) return;
     const changed = (accounts: readonly string[]) => {
       // A wallet also says this when the account stayed the same. Then nothing on the page should start over.
-      if (accounts[0]?.toLowerCase() !== wallet.address.toLowerCase()) setWallet(accounts[0] ? asWallet(wallet.provider, accounts[0]) : undefined);
+      if (accounts[0]?.toLowerCase() !== wallet.address.toLowerCase()) {
+        connection.current++;
+        setConnecting(false);
+        adopt(accounts[0] ? asWallet(wallet.provider, accounts[0]) : undefined);
+      }
     };
     wallet.provider.on?.('accountsChanged', changed);
     return () => wallet.provider.removeListener?.('accountsChanged', changed);
-  }, [wallet]);
+  }, [wallet, adopt]);
 
   const connectTo = useCallback(async (choice: WalletChoice) => {
+    const generation = ++connection.current;
+    activeWallet.set(undefined);
+    setConnecting(true);
     setError(undefined);
     try {
-      setWallet(await connect(choice));
+      const next = await connect(choice);
+      if (generation !== connection.current) return;
+      adopt(next);
       try {
         localStorage.setItem(LAST, choice.name);
       } catch {
         /* private window */
       }
     } catch (e) {
-      setError(inWords(e));
-    }
-  }, []);
+      if (generation === connection.current) { activeWallet.set(connected.current); setError(inWords(e)); }
+    } finally { if (generation === connection.current) setConnecting(false); }
+  }, [adopt]);
 
-  const value = useMemo(() => ({ wallet, choices, connectTo, error }), [wallet, choices, connectTo, error]);
+  const value = useMemo(() => ({ wallet, choices, connectTo, error, connecting }), [wallet, choices, connectTo, error, connecting]);
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }
 
@@ -65,36 +88,60 @@ export function useSession(): Session {
 
 /** One thing at a time: what is running, what went wrong, what was done. */
 export function useTask() {
+  const { connecting } = useSession();
   const [state, setState] = useState<{ doing?: string; error?: string; done?: string }>({});
+  const journal = useSyncExternalStore(transactions.subscribe, transactions.getSnapshot);
   const run = useCallback(async (doing: string, work: () => Promise<string | void>) => {
-    setState({ doing });
+    let operation: string | undefined;
     try {
+      operation = transactions.begin();
+      setState({ doing });
       const done = await work();
+      transactions.finish(operation, true);
       setState(done ? { done } : {});
       return true;
     } catch (e) {
-      setState({ error: inWords(e) });
+      if (operation) transactions.finish(operation, false);
+      const sent = transactions.getSnapshot().transactions.filter((t) => t.operation === operation);
+      setState({ error: `${inWords(e)}${sent.length ? ` ${operationSummary(sent)} See Submitted transactions.` : ''}` });
       return false;
+    } finally {
+      if (operation) window.dispatchEvent(new Event('q2p:transactions-checked'));
     }
   }, []);
-  return { ...state, busy: state.doing !== undefined, run };
+  return { ...state, busy: state.doing !== undefined || journal.active !== undefined || connecting, run };
 }
 export type Task = ReturnType<typeof useTask>;
 
 /** Load something for a page and load it again on request. */
 export function useLoad<T>(load: () => Promise<T>, deps: readonly unknown[]) {
-  const [state, setState] = useState<{ value?: T; error?: string }>({});
+  const [state, setState] = useState<{ deps: readonly unknown[]; value?: T; error?: string; loading: boolean; lastSuccess?: number }>({ deps, loading: true });
   const [round, setRound] = useState(0);
+  const [now, setNow] = useState(Date.now);
+  const matches = (other: readonly unknown[]) => deps.length === other.length && deps.every((d, i) => Object.is(d, other[i]));
+  useEffect(() => {
+    const tick = () => setNow(Date.now());
+    const t = setInterval(tick, 15_000);
+    document.addEventListener('visibilitychange', tick);
+    return () => { clearInterval(t); document.removeEventListener('visibilitychange', tick); };
+  }, []);
+  useEffect(() => {
+    const refresh = () => setRound((r) => r + 1);
+    window.addEventListener('q2p:transactions-checked', refresh);
+    return () => window.removeEventListener('q2p:transactions-checked', refresh);
+  }, []);
   useEffect(() => {
     let current = true;
-    load().then(
-      (value) => current && setState({ value }),
-      (e) => current && setState((old) => ({ ...old, error: inWords(e) })),
+    setState((old) => matches(old.deps) ? { ...old, loading: true } : { deps, loading: true });
+    Promise.resolve().then(load).then(
+      (value) => current && setState({ deps, value, loading: false, lastSuccess: Date.now() }),
+      (e) => current && setState((old) => ({ ...old, loading: false, error: inWords(e) })),
     );
     return () => {
       current = false;
     };
     // The caller lists what `load` depends on.
   }, [...deps, round]);
-  return { ...state, reload: useCallback(() => setRound((r) => r + 1), []) };
+  const visible = matches(state.deps) ? state : { loading: true, value: undefined, error: undefined, lastSuccess: undefined };
+  return { ...visible, stale: visible.value !== undefined && (!!visible.error || now - (visible.lastSuccess ?? 0) > 30_000), reload: useCallback(() => setRound((r) => r + 1), []) };
 }

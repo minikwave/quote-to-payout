@@ -27,19 +27,30 @@ export function Progress({ task }: { task: Task }) {
   );
 }
 
+export type Reading = { error?: string; loading: boolean; lastSuccess?: number; stale: boolean; reload(): void };
+export function ReadStatus({ reading }: { reading: Reading }) {
+  return <div className="read-status" data-stale={reading.stale} aria-live="polite">
+    <p>{reading.error ? `Refresh failed: ${reading.error} ` : reading.loading ? 'Refreshing… ' : ''}
+      {reading.lastSuccess && <>Last successful reading: <time dateTime={new Date(reading.lastSuccess).toISOString()}>{new Date(reading.lastSuccess).toLocaleTimeString()}</time>. </>}
+      {reading.stale && 'This reading is stale. Refresh it before acting.'}</p>
+    <button type="button" className="link" disabled={reading.loading} onClick={reading.reload}>Refresh now</button>
+  </div>;
+}
+
 export function ConnectButtons() {
-  const { choices, connectTo, error } = useSession();
+  const { choices, connectTo, error, connecting } = useSession();
   return (
     <div className="connect">
       {choices.length === 0 ? (
         <p>No browser wallet was found. Install one, such as MetaMask or Rabby, and reload this page.</p>
       ) : (
         choices.map((c) => (
-          <button key={c.id} type="button" onClick={() => void connectTo(c)}>
+          <button key={c.id} type="button" disabled={connecting} onClick={() => void connectTo(c)}>
             Connect {c.name}
           </button>
         ))
       )}
+      {connecting && <p aria-live="polite">Waiting for the wallet connection…</p>}
       {error && (
         <p className="progress" role="status" data-kind="error">
           {error}
