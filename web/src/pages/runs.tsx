@@ -30,15 +30,13 @@ export function RunsPage() {
           Open this run
         </button>
       </form>
-      <div className="run-list-status" aria-live="polite">
-        {snapshot && <p>{runs.length} of {String(snapshot.totalRuns)} runs loaded from block {String(snapshot.blockNumber)}. Refresh to include later activity.</p>}
-        {loading && <p role="status">{loading === 'refresh' ? 'Reading the newest runs…' : 'Reading up to 20 older runs…'}</p>}
-        {error && <p className="warning" role="status">{error}</p>}
-        <p className="actions"><button type="button" className="quiet" disabled={loading === 'refresh'} onClick={() => void list.refresh()}>Refresh list</button></p>
+      {error && <p className="warning" role="status">{error}</p>}
+      <div className="read-status list-status" aria-live="polite">
+        {snapshot && runs.length > 0 && <p>{nextCursor ? `The newest ${runs.length} of ${snapshot.totalRuns} runs` : runs.length === 1 ? 'The only run' : `All ${runs.length} runs`}, as of block {String(snapshot.blockNumber)}.</p>}
+        {!snapshot && loading && <p role="status">Reading the newest runs…</p>}
+        {(snapshot || error) && <button type="button" className="link" disabled={!!loading} onClick={() => void list.refresh()}>Refresh now</button>}
       </div>
-      {!snapshot ? (
-        !loading && !error && <p role="status">Reading the newest runs…</p>
-      ) : runs.length === 0 ? (
+      {!snapshot ? null : runs.length === 0 ? (
         <p>
           No run has been opened yet. <a href="#/new">Open the first one</a>
         </p>
@@ -77,9 +75,7 @@ export function RunsPage() {
         <button type="button" className="quiet" disabled={!!loading || needsRefresh} onClick={() => void list.more()}>
           {loading === 'more' ? 'Reading older runs…' : error && !needsRefresh ? 'Try older runs again' : 'Load up to 20 older runs'}
         </button>
-        {needsRefresh && <span>Refresh the list before loading another page.</span>}
       </p>}
-      {snapshot && !nextCursor && runs.length > 0 && <p>All runs in this saved block are loaded. Newer activity appears after a refresh.</p>}
     </main>
   );
 }
