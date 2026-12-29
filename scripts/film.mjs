@@ -4,12 +4,13 @@
  *   npm run film              on the twin on this computer
  *   npm run film -- --testnet on BNB Smart Chain testnet, after `npm run testnet`. Uses the account in .env
  *   npm run film -- --stills  only the pictures at the end of each caption, to look at before filming
+ *   npm run film -- --close   only the last scene again, joined to the scenes that are in film/parts. Sends nothing
  *
  * Needs ffmpeg. The result is film/quote-to-payout.mp4 with its captions in film/captions.srt. Waiting is cut, nothing
  * else: every amount on the screen was encrypted, sent and opened by the account whose screen it is.
  */
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { concat, createPublicClient, createWalletClient, http, keccak256, nonceManager, parseAbi, toHex } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
@@ -19,6 +20,7 @@ import { LOCAL_RPC_URL, people, root, start, startLocalChain } from './local-cha
 const { chromium } = createRequire(`${root}web/package.json`)('@playwright/test');
 const TESTNET = process.argv.includes('--testnet');
 const STILLS = process.argv.includes('--stills');
+const CLOSE = process.argv.includes('--close');
 const FPS = 30;
 /** 1920 x 1080 in the end. The page is laid out a little smaller and drawn larger, so it can be read in a video. */
 const VIEW = { width: 1600, height: 900 };
@@ -258,7 +260,8 @@ const stop = () => {
 process.on('SIGINT', () => (stop(), process.exit(130)));
 
 try {
-  await shootEverything();
+  await (CLOSE ? keepAllButTheLast() : shootEverything());
+  await close();
   if (!STILLS) join();
 } catch (e) {
   console.error(e);
@@ -278,6 +281,22 @@ function join() {
   if (done.status !== 0) throw new Error('the scenes could not be joined');
   rmSync(`${OUT}parts/list.txt`);
   console.log(`film/quote-to-payout.mp4, ${clock.toFixed(1)} s`);
+}
+
+/** Takes the scenes before the last one, and their captions, from the disk. */
+function keepAllButTheLast() {
+  const files = readdirSync(`${OUT}parts`).filter((f) => /^\d+-\w+\.mp4$/.test(f)).sort();
+  if (!files.at(-1)?.endsWith('-close.mp4')) throw new Error('there is no finished film in film/parts');
+  for (const file of files.slice(0, -1)) {
+    parts.push(`${OUT}parts/${file}`);
+    clock += Number(spawnSync('ffprobe', ['-v', 'error', '-select_streams', 'v', '-show_entries', 'stream=nb_frames', '-of', 'csv=p=0', parts.at(-1)], { encoding: 'utf8' }).stdout) / FPS;
+  }
+  const seconds = (t) => Date.parse(`1970-01-01T${t.replace(',', '.')}Z`) / 1000;
+  for (const block of readFileSync(`${OUT}captions.srt`, 'utf8').trim().split('\n\n')) {
+    const [, times, ...text] = block.split('\n');
+    const [from, to] = times.split(' --> ').map(seconds);
+    if (from < clock - 0.01) captions.push({ from, to, text: text.join('\n') });
+  }
 }
 
 async function shootEverything() {
@@ -533,7 +552,10 @@ async function shootEverything() {
     await s.read(0.6);
     await s.page.context().close();
   });
+}
 
+/** The last scene. It names what does not move: the repository, which links the page, and the contract. */
+async function close() {
   await scene('close', async () => {
     const s = await Screen.of(null, '', ['Everybody', 'public']);
     await s.page.evaluate(() => (document.querySelector('#film-pointer').style.display = 'none'));
@@ -543,12 +565,12 @@ async function shootEverything() {
     await s.page.waitForTimeout(200);
     await s.say('The contract holds no money, has no owner and takes no fee. It works with any ERC-7984 token.');
     await s.read(0.4);
-    await s.page.evaluate((testnet) => {
+    await s.page.evaluate(({ testnet, contract }) => {
       window.scrollTo(0, 0);
-      document.querySelector('#root').innerHTML = `<main style="padding: 156px 96px 0; max-width: none"><h1 style="font-size: 96px; line-height: 1; max-width: none">The payment went through.<br>Did the money?</h1><p class="lead" style="font-size: 30px; max-width: none; margin-top: 60px"><b>Quote to Payout</b>, built on Zama’s FHEVM for BNB Smart Chain</p><p class="lead" style="font-size: 26px; max-width: none; margin-top: 14px">github.com/minikwave/quote-to-payout</p><p class="lead" style="font-size: 26px; max-width: none; margin-top: 6px">nexton-receipts-staging.up.railway.app/quote-to-payout</p></main>`;
+      document.querySelector('#root').innerHTML = `<main style="padding: 156px 96px 0; max-width: none"><h1 style="font-size: 96px; line-height: 1; max-width: none">The payment went through.<br>Did the money?</h1><p class="lead" style="font-size: 30px; max-width: none; margin-top: 60px"><b>Quote to Payout</b>, built on Zama’s FHEVM for BNB Smart Chain</p><p class="lead" style="font-size: 26px; max-width: none; margin-top: 14px">Page and code: github.com/minikwave/quote-to-payout</p>${testnet ? `<p class="lead" style="font-size: 26px; max-width: none; margin-top: 6px">Contract: ${contract}</p>` : ''}</main>`;
       document.querySelector('#film-bar .who').textContent = testnet ? 'On the testnet' : 'On a local copy';
       document.querySelector('#film-bar .who').style.background = '#dde4ea';
-    }, TESTNET);
+    }, { testnet: TESTNET, contract });
     await s.say(TESTNET ? 'After the example at the start, everything was filmed on BNB Smart Chain testnet. Only waiting times are cut.' : 'Filmed on a local copy of BNB Smart Chain testnet, with the same contract and page. Waiting times are cut.');
     await s.read(1.2);
     await s.page.context().close();
