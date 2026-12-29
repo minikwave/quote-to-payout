@@ -150,8 +150,20 @@ main > .sheet { max-width: 60rem; }
 .connect { display: block; }
 .run-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 1.6rem; margin-bottom: 1.4rem; }
 .run-head h1 { font-size: 2.3rem; }
+.read-status { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 1rem; font-size: 0.92rem; font-stretch: 94%; margin-bottom: 1rem; }
+.read-status[data-stale='true'] { background: #fff; border-left: 6px solid var(--short); padding: 0.7rem 1.2rem; max-width: 52rem; }
 .progress { min-height: 1.6rem; margin: 0.7rem 0; font-weight: 560; }
 .progress[data-kind='error'] { color: var(--short); }
+
+/* What the account sent, below the page and in line with it */
+.after { max-width: 1320px; margin: 0 auto; padding: 0 2rem; }
+.after .ruled { margin-top: 1rem; }
+.ruled .sent { list-style: none; padding: 0; max-width: none; }
+.sent li { border-top: 1px solid var(--line); padding: 0.5rem 0; }
+.ruled .sent li + li { margin-top: 0; }
+.sent .step { display: flex; flex-wrap: wrap; gap: 0 1.1rem; }
+.sent .step strong { font-weight: 600; min-width: 17rem; }
+.sent .step p { flex-basis: 100%; }
 
 /* Fields */
 .field { display: grid; gap: 0.25rem; align-content: start; }
@@ -212,6 +224,7 @@ main > .wide { margin-top: 2.2rem; }
   :root { font-size: 16px; }
   .top { padding: 1rem 1.1rem 0; }
   .top nav { order: 3; width: 100%; }
+  .after { padding: 0 1.1rem; }
   main { padding: 1.7rem 1.1rem 1rem; }
   .bottom { padding: 2rem 1.1rem; }
   .tabs { overflow-x: auto; padding: 0 0.5rem; scrollbar-width: none; }
@@ -224,11 +237,3 @@ main > .wide { margin-top: 2.2rem; }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; }
 }
-/* Public transaction recovery and freshness information must fit a narrow phone. */
-.transaction-history { margin: 1.5rem auto; padding: 1rem; border: 1px solid currentColor; }
-.transaction-history details { margin-top: 1rem; }
-.transaction-history li { margin-block: .75rem; }
-.transaction-hash { display: block; overflow-wrap: anywhere; font-size: .85em; }
-.read-status { display: flex; flex-wrap: wrap; align-items: baseline; gap: .5rem 1rem; margin-block: 1rem; font-size: .9em; }
-.read-status p { margin: 0; }
-.read-status[data-stale="true"] { padding: .75rem; border: 1px solid currentColor; }

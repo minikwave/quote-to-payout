@@ -29,12 +29,21 @@ export function Progress({ task }: { task: Task }) {
 
 export type Reading = { error?: string; loading: boolean; lastSuccess?: number; stale: boolean; reload(): void };
 export function ReadStatus({ reading }: { reading: Reading }) {
-  return <div className="read-status" data-stale={reading.stale} aria-live="polite">
-    <p>{reading.error ? `Refresh failed: ${reading.error} ` : reading.loading ? 'Refreshing… ' : ''}
-      {reading.lastSuccess && <>Last successful reading: <time dateTime={new Date(reading.lastSuccess).toISOString()}>{new Date(reading.lastSuccess).toLocaleTimeString()}</time>. </>}
-      {reading.stale && 'This reading is stale. Refresh it before acting.'}</p>
+  // The time changes with every automatic refresh. Only trouble is worth reading out.
+  return <div className="read-status" data-stale={reading.stale} aria-live={reading.stale ? 'polite' : 'off'}>
+    <p>{reading.error && `Refresh failed: ${reading.error} `}
+      {reading.lastSuccess && <>{reading.stale ? 'Last read at' : 'Read at'} <time dateTime={new Date(reading.lastSuccess).toISOString()}>{new Date(reading.lastSuccess).toLocaleTimeString()}</time>. </>}
+      {reading.stale && 'Refresh before you act on it.'}</p>
     <button type="button" className="link" disabled={reading.loading} onClick={reading.reload}>Refresh now</button>
   </div>;
+}
+
+/** What a page shows until its first reading is there. After that, ReadStatus says how old the reading is. */
+export function FirstReading({ reading, doing }: { reading: Reading; doing: string }) {
+  return <>
+    <p role="status">{reading.error ?? doing}</p>
+    {reading.error && <button type="button" className="link" disabled={reading.loading} onClick={reading.reload}>Try again</button>}
+  </>;
 }
 
 export function ConnectButtons() {

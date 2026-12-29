@@ -5,15 +5,16 @@ import { readProof } from '../chain/reads';
 import type { Wallet } from '../chain/wallet';
 import { sameWallet } from '../chain/wallet-scope';
 import { moment, money, nameOf, same, short } from '../format';
-import { ConnectButtons, Progress } from '../parts';
+import { ConnectButtons, FirstReading, Progress } from '../parts';
 import { useLoad, useSession, useTask } from '../session';
 
 export function ProofPage({ id }: { id: bigint }) {
   const { wallet } = useSession();
-  const { value: p, error } = useLoad(() => readProof(id), [id]);
+  const reading = useLoad(() => readProof(id), [id]);
+  const p = reading.value;
   const [opened, setOpened] = useState<{ wallet: Wallet; proof: bigint; value: boolean }>();
   const task = useTask();
-  if (p === undefined) return <main className="narrow"><p role="status">{error ?? 'Reading the proof…'}</p></main>;
+  if (p === undefined) return <main className="narrow"><FirstReading reading={reading} doing="Reading the proof…" /></main>;
   if (p === null) return <main className="narrow"><h1>There is no proof {String(id)}</h1></main>;
   const mayOpen = same(wallet?.address, p.verifier) || same(wallet?.address, p.payee);
   const answer = mayOpen && opened?.proof === id && sameWallet(opened.wallet, wallet) ? opened.value : undefined;

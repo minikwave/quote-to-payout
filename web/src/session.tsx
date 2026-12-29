@@ -1,8 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { inWords } from './chain/actions';
+import { declined, inWords } from './chain/actions';
 import { activeWallet, asWallet, connect, known, wallets, watchWallets, type Wallet, type WalletChoice } from './chain/wallet';
 import { transactions } from './chain/transactions';
-import { operationSummary } from './chain/transaction-journal';
+import { sentSoFar } from './chain/transaction-journal';
 
 type Session = {
   wallet: Wallet | undefined;
@@ -103,7 +103,7 @@ export function useTask() {
     } catch (e) {
       if (operation) transactions.finish(operation, false);
       const sent = transactions.getSnapshot().transactions.filter((t) => t.operation === operation);
-      setState({ error: `${inWords(e)}${sent.length ? ` ${operationSummary(sent)} See Submitted transactions.` : ''}` });
+      setState({ error: sent.length || declined(e) ? `${inWords(e)} ${sentSoFar(sent)}` : inWords(e) });
       return false;
     } finally {
       if (operation) window.dispatchEvent(new Event('q2p:transactions-checked'));
@@ -112,6 +112,16 @@ export function useTask() {
   return { ...state, busy: state.doing !== undefined || journal.active !== undefined || connecting, run };
 }
 export type Task = ReturnType<typeof useTask>;
+
+/** Others act on the same runs and accounts. Reads again now and then while someone is looking. */
+export function useRefresh({ loading, reload }: { loading: boolean; reload(): void }) {
+  useEffect(() => {
+    const refresh = () => { if (!loading && document.visibilityState === 'visible') reload(); };
+    const t = setInterval(refresh, 12_000);
+    document.addEventListener('visibilitychange', refresh);
+    return () => { clearInterval(t); document.removeEventListener('visibilitychange', refresh); };
+  }, [reload, loading]);
+}
 
 /** Load something for a page and load it again on request. */
 export function useLoad<T>(load: () => Promise<T>, deps: readonly unknown[]) {

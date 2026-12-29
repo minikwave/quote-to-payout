@@ -97,9 +97,11 @@ const REFUSALS: Record<string, string> = {
   ERC7984UnauthorizedSpender: 'The contract may not move your private money yet. Allow it on the test money page.',
 };
 
+const DECLINED = 'You declined in the wallet.';
+
 /** The same for the encryption library, by its error codes. */
 const ZAMA: Record<string, string> = {
-  SIGNING_REJECTED: 'You declined the current wallet request. Earlier submitted transactions, if any, remain in the transaction history.',
+  SIGNING_REJECTED: DECLINED,
   NOT_ENTITLED: 'This account may not open that value.',
   NO_CIPHERTEXT: 'The network has not finished computing this value. Try again in a minute.',
   RELAYER_REQUEST_FAILED: 'The decryption service did not answer in time. Try again in a minute.',
@@ -110,10 +112,12 @@ const ZAMA: Record<string, string> = {
 
 const NOT_SHARED = 'The wallet does not let this page use the account on this network. Disconnect the page in the wallet, then connect it again.';
 
+export const declined = (e: unknown) => inWords(e) === DECLINED;
+
 /** What went wrong, in a sentence that says what to do about it. */
 export function inWords(e: unknown): string {
   if (e instanceof BaseError) {
-    if (e.walk((x) => x instanceof UserRejectedRequestError)) return 'You declined the current wallet request. Earlier submitted transactions, if any, remain in the transaction history.';
+    if (e.walk((x) => x instanceof UserRejectedRequestError)) return DECLINED;
     if (e.walk((x) => x instanceof UnauthorizedProviderError)) return NOT_SHARED;
     const reverted = e.walk((x) => x instanceof ContractFunctionRevertedError) as ContractFunctionRevertedError | null;
     const name = reverted?.data?.errorName;
@@ -123,6 +127,6 @@ export function inWords(e: unknown): string {
   const err = (e ?? {}) as { code?: number | string; message?: string };
   if (typeof err.code === 'string' && ZAMA[err.code]) return ZAMA[err.code]!;
   if (err.code === 4100) return NOT_SHARED;
-  if (err.code === 4001) return 'You declined the current wallet request. Earlier submitted transactions, if any, remain in the transaction history.';
+  if (err.code === 4001) return DECLINED;
   return err.message || 'The action stopped. Review any submitted transactions before trying again.';
 }

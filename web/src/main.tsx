@@ -11,7 +11,7 @@ import { ProofPage } from './pages/proof';
 import { RunPage } from './pages/run';
 import { RunsPage } from './pages/runs';
 import { SessionProvider, useSession } from './session';
-import { TransactionHistory } from './transaction-history';
+import { TransactionHistory, UnansweredNotice } from './transaction-history';
 
 const onHash = (f: () => void) => {
   window.addEventListener('hashchange', f);
@@ -67,8 +67,9 @@ function App() {
         )}
         {CONTRACT && <p className="net">{wallet ? `${short(wallet.address)} on ${NETWORK}` : NETWORK.replace(/^a l/, 'L')}</p>}
       </header>
-      <TransactionHistory />
+      <UnansweredNotice />
       {page(hash)}
+      {/^#\/./.test(hash) && <TransactionHistory />}
       <footer className="bottom">
         <p>Test network only. The contract holds no money, has no owner and takes no fee. It has not been audited.</p>
         <p>

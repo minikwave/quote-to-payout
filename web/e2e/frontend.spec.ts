@@ -172,11 +172,11 @@ test('individual revoke displays its hash while pending and recovers on refresh 
 
 test('failed automatic refresh retains the last reading and blocks writes until a fresh read', async ({ page }, testInfo) => {
   const state = await fixture(page);
+  await page.clock.install(); // before the page starts its timers
   await page.goto('#/run/1');
   await connect(page);
   await expect(page.getByRole('button', { name: 'Pay what is short on both lines' })).toBeEnabled();
   const lastRead = await page.locator('.read-status time').first().getAttribute('datetime');
-  await page.clock.install();
   state.failReads = true;
   await page.clock.fastForward(13_000);
   await expect(page.locator('.read-status[data-stale="true"]').first()).toContainText('Refresh failed:');
@@ -188,6 +188,32 @@ test('failed automatic refresh retains the last reading and blocks writes until 
   await page.getByRole('button', { name: 'Refresh now' }).first().click();
   await expect(page.getByRole('button', { name: 'Pay what is short on both lines' })).toBeEnabled();
   expect(state.writes).toEqual([]);
+  expect(state.external).toEqual([]);
+});
+
+for (const [name, path, action] of [
+  ['a run', '#/run/1', 'Pay what is short on both lines'],
+  ['the test money page', '#/money', 'Get 10,000 test USDC'],
+] as const) test(`${name} keeps itself fresh, and its buttons work meanwhile`, async ({ page }) => {
+  const state = await fixture(page);
+  await page.clock.install();
+  await page.goto(path);
+  await connect(page);
+  const button = page.getByRole('button', { name: action, exact: true });
+  await expect(button).toBeEnabled();
+  await button.evaluate((b: HTMLButtonElement) => {
+    const w = window as unknown as { __locked: number };
+    w.__locked = 0;
+    new MutationObserver(() => { if (b.disabled) w.__locked++; }).observe(b, { attributes: true });
+  });
+  // Nobody touches the page for more than a minute.
+  for (let i = 0; i < 6; i++) {
+    const before = await page.locator('.read-status time').getAttribute('datetime');
+    await page.clock.fastForward(12_500);
+    await expect(page.locator('.read-status time')).not.toHaveAttribute('datetime', before!);
+  }
+  await expect(page.locator('.read-status')).toHaveAttribute('data-stale', 'false');
+  expect(await page.evaluate(() => (window as unknown as { __locked: number }).__locked)).toBe(0);
   expect(state.external).toEqual([]);
 });
 
@@ -209,7 +235,7 @@ test('a later declined batch keeps the first confirmed step visible after refres
   await page.goto('#/run/1');
   await connect(page);
   await page.getByRole('button', { name: 'Pay what is short on all 7 lines' }).click();
-  await expect(page.getByRole('status')).toContainText('1 confirmed, 0 failed, 0 pending or unknown.');
+  await expect(page.getByRole('status')).toContainText('You declined in the wallet. Transactions sent before that: 1 went through.');
   await expect(page.getByText(/Partially completed action/)).toBeVisible();
   await expect(page.getByText('Pay shortfalls: confirmed', { exact: true })).toBeVisible();
   await expect(page.getByRole('status')).not.toContainText('Nothing was');

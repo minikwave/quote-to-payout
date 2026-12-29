@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createTransactionJournal, operationSummary } from '../src/chain/transaction-journal.ts';
+import { createTransactionJournal, sentSoFar } from '../src/chain/transaction-journal.ts';
 
 const owner = `0x${'1'.repeat(40)}`;
 const other = `0x${'2'.repeat(40)}`;
@@ -92,7 +92,9 @@ test('a later declined step preserves partial completion across a reload', async
   assert.equal(restored.length, 1);
   assert.equal(restored[0].status, 'confirmed');
   assert.equal(restored[0].flow, 'stopped');
-  assert.equal(operationSummary(restored), '1 confirmed, 0 failed, 0 pending or unknown.');
+  assert.equal(sentSoFar(restored), 'Transactions sent before that: 1 went through. See Submitted transactions.');
+  assert.equal(sentSoFar([]), 'Nothing was sent.');
+  assert.equal(sentSoFar([...restored, { ...restored[0], status: 'failed' }, { ...restored[0], status: 'unknown' }]), 'Transactions sent before that: 1 went through, 1 failed, 1 without an answer yet. See Submitted transactions.');
 });
 
 test('RPC failures remain unknown and never authorize a resend', async () => {

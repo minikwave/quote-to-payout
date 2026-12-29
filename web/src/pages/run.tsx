@@ -6,8 +6,8 @@ import { fheFor } from '../chain/fhe';
 import { readAgent, readExtras, readMoney, readRun, type Order, type Run } from '../chain/reads';
 import type { Wallet } from '../chain/wallet';
 import { address, amount, day, moment, money, nameOf, same, short } from '../format';
-import { ConnectButtons, Field, Progress, ReadStatus, type Reading } from '../parts';
-import { useLoad, useSession, useTask, type Task } from '../session';
+import { ConnectButtons, Field, FirstReading, Progress, ReadStatus, type Reading } from '../parts';
+import { useLoad, useRefresh, useSession, useTask, type Task } from '../session';
 import { Sheet, type Cell, type Copy, type SheetData } from '../sheet';
 import { liveSelection, mayAsk } from './run-state';
 import { runTotals } from '../totals';
@@ -24,17 +24,10 @@ export function RunPage({ id }: { id: bigint }) {
     const run = await readRun(id);
     return { run, extras: me ? await readExtras(run, me) : null, for: me };
   }, [id, me]);
-  const { value, error, reload, loading } = reading;
+  const { value, reload } = reading;
+  useRefresh(reading);
 
-  // Other people act on the same run. Look again now and then while someone is looking.
-  useEffect(() => {
-    const refresh = () => { if (!loading && document.visibilityState === 'visible') reload(); };
-    const t = setInterval(refresh, 12_000);
-    document.addEventListener('visibilitychange', refresh);
-    return () => { clearInterval(t); document.removeEventListener('visibilitychange', refresh); };
-  }, [reload, loading]);
-
-  if (!value) return <main><p role="status">{error ?? 'Reading the run…'}</p>{error && <ReadStatus reading={reading} />}</main>;
+  if (!value) return <main><FirstReading reading={reading} doing="Reading the run…" /></main>;
   // Between two accounts, the old one's extras must not show.
   const extras = value.for === me ? value.extras : null;
   return <Loaded key={`${id}-${me}`} run={value.run} extras={extras} wallet={wallet} reload={reload} reading={reading} />;
@@ -43,7 +36,7 @@ export function RunPage({ id }: { id: bigint }) {
 function Loaded({ run, extras, wallet, reload, reading }: { run: Run; extras: Extras | null; wallet: Wallet | undefined; reload(): void; reading: Reading }) {
   const me = wallet?.address;
   const work = useTask();
-  const task = { ...work, busy: work.busy || reading.stale || reading.loading };
+  const task = { ...work, busy: work.busy || reading.stale };
   const [opened, setOpened] = useState<Opened>(new Map());
   const [wantsOpen, setWantsOpen] = useState(false);
   const now = Date.now() / 1000;
@@ -340,22 +333,26 @@ function PayerDesk({ run, live, lines, wallet, task, act, opened, open }: { run:
             <button type="submit" className="quiet" disabled={task.busy || !agentAt || !limit}>
               Give this budget
             </button>
-            {active && <button type="button" className="quiet" disabled={task.busy || agentReading.loading || agentReading.stale} onClick={() => {
-              if (agentAt) act('Removing this agent…', async () => { await removeAgent(wallet, agentAt); reloadAgent(); }, 'This agent can no longer pay from your account. Other agents keep their permissions.');
-            }}>Remove this agent</button>}
-            {active && !opened.has(active.budget) && (
-              <button type="button" className="link" disabled={task.busy || agentReading.loading || agentReading.stale} onClick={() =>
-                  void task.run('Opening the budget…', async () => {
-                    // The agent may have paid since this page last looked.
-                    const { budget: handle } = await readAgent(wallet.address, agentAt!);
-                    await open([{ handle, contract: CONTRACT! }]);
-                    reloadAgent();
-                  })
-                }>
-                Open what is left of the budget
-              </button>
-            )}
           </form>
+          {active && (
+            <p className="actions">
+              {!opened.has(active.budget) && (
+                <button type="button" className="link" disabled={task.busy || agentReading.stale} onClick={() =>
+                    void task.run('Opening the budget…', async () => {
+                      // The agent may have paid since this page last looked.
+                      const { budget: handle } = await readAgent(wallet.address, agentAt!);
+                      await open([{ handle, contract: CONTRACT! }]);
+                      reloadAgent();
+                    })
+                  }>
+                  Open what is left of the budget
+                </button>
+              )}
+              <button type="button" className="link" disabled={task.busy || agentReading.stale} onClick={() => {
+                if (agentAt) act('Removing this agent…', async () => { await removeAgent(wallet, agentAt); reloadAgent(); }, 'This agent can no longer pay from your account. Other agents keep their permissions.');
+              }}>Remove this agent</button>
+            </p>
+          )}
           {agentAt && agentReading.error && <ReadStatus reading={agentReading} />}
         </div>
       </section>
