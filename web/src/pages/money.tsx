@@ -7,7 +7,7 @@ import { readMoney } from '../chain/reads';
 import type { Wallet } from '../chain/wallet';
 import { amount, day, money } from '../format';
 import { Field, FirstReading, NeedsWallet, Progress, ReadStatus } from '../parts';
-import { useLoad, useRefresh, useSession, useTask } from '../session';
+import { useLoad, useRefresh, useSession, useTaskOn } from '../session';
 
 const DAYS = 30;
 
@@ -26,8 +26,7 @@ function Steps({ wallet }: { wallet: Wallet }) {
   const reading = useLoad(() => readMoney(wallet.address), [wallet.address]);
   const { value: m, reload } = reading;
   useRefresh(reading);
-  const work = useTask();
-  const task = { ...work, busy: work.busy || reading.stale };
+  const task = useTaskOn(reading);
   const [text, setText] = useState('10,000');
   const [balance, setBalance] = useState<{ handle: string; units: bigint }>();
   const units = amount(text);

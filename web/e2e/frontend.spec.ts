@@ -24,6 +24,8 @@ async function fixture(page: Page, owner = PAYER) {
     count: 2, cancelled: new Set<number>(), agent: true, failReads: false,
     receipt: 'success' as 'success' | 'pending', declineAt: 0, attempts: 0,
     writes: [] as Array<Call & { hash: Hex }>, external: [] as string[], applied: new Set<Hex>(),
+    /** Holds back every reading that starts after a transaction was confirmed. */
+    hold: undefined as Promise<void> | undefined,
   };
   await page.route('**/*', (route) => {
     const url = new URL(route.request().url());
@@ -100,6 +102,7 @@ async function fixture(page: Page, owner = PAYER) {
   }
   await page.route('http://127.0.0.1:4186/rpc', async (route) => {
     const data = route.request().postDataJSON();
+    if (state.applied.size && JSON.stringify(data).includes('"eth_call"')) await state.hold;
     const respond = (call: { id: number; method: string; params?: unknown[] }) => {
       if (state.failReads && call.method === 'eth_call') return { id: call.id, jsonrpc: '2.0', error: { code: -32602, message: 'Offline fixture temporarily unavailable' } };
       return { id: call.id, jsonrpc: '2.0', result: rpc(call.method, call.params ?? []) };
@@ -214,6 +217,22 @@ for (const [name, path, action] of [
   }
   await expect(page.locator('.read-status')).toHaveAttribute('data-stale', 'false');
   expect(await page.evaluate(() => (window as unknown as { __locked: number }).__locked)).toBe(0);
+  expect(state.external).toEqual([]);
+});
+
+test('after a transaction the buttons wait for a reading that knows of it', async ({ page }) => {
+  const state = await fixture(page);
+  let release = () => {};
+  state.hold = new Promise((r) => { release = r; });
+  await page.goto('#/run/1');
+  await connect(page);
+  const pay = page.getByRole('button', { name: 'Pay what is short on both lines' });
+  await pay.click();
+  await expect(page.getByRole('status')).toContainText('Done.');
+  await expect(pay).toBeDisabled();
+  release();
+  await expect(pay).toBeEnabled();
+  expect(state.attempts).toBe(1);
   expect(state.external).toEqual([]);
 });
 

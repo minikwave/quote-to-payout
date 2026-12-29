@@ -7,7 +7,7 @@ import { readAgent, readExtras, readMoney, readRun, type Order, type Run } from 
 import type { Wallet } from '../chain/wallet';
 import { address, amount, day, moment, money, nameOf, same, short } from '../format';
 import { ConnectButtons, Field, FirstReading, Progress, ReadStatus, type Reading } from '../parts';
-import { useLoad, useRefresh, useSession, useTask, type Task } from '../session';
+import { useLoad, useRefresh, useSession, useTaskOn, type Task } from '../session';
 import { Sheet, type Cell, type Copy, type SheetData } from '../sheet';
 import { liveSelection, mayAsk } from './run-state';
 import { runTotals } from '../totals';
@@ -35,8 +35,7 @@ export function RunPage({ id }: { id: bigint }) {
 
 function Loaded({ run, extras, wallet, reload, reading }: { run: Run; extras: Extras | null; wallet: Wallet | undefined; reload(): void; reading: Reading }) {
   const me = wallet?.address;
-  const work = useTask();
-  const task = { ...work, busy: work.busy || reading.stale };
+  const task = useTaskOn(reading);
   const [opened, setOpened] = useState<Opened>(new Map());
   const [wantsOpen, setWantsOpen] = useState(false);
   const now = Date.now() / 1000;

@@ -22,7 +22,7 @@ The list belongs to one browser, network, contract and account. It holds hashes,
 
 ## Readings
 
-A run and the test money page read themselves again every 12 seconds while somebody is looking, and say when they last did. The buttons keep working meanwhile, because every transaction is tried against the chain before the wallet opens. When a reading fails or is older than 30 seconds, the page says so and locks the buttons that send something until it has a new one.
+A run and the test money page read themselves again every 12 seconds while somebody is looking, and say when they last did. The buttons keep working meanwhile, because every transaction is tried against the chain before the wallet opens. After a transaction of your own they wait for the first reading that knows of it. When a reading fails or is older than 30 seconds, the page says so and locks the buttons that send something until it has a new one.
 
 ## The list of runs
 

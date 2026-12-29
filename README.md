@@ -61,7 +61,7 @@ The contract never holds money: tokens go straight from the payer to the payee. 
 | What the contract does, and who can read what | 33 tests: `npm test` |
 | The contract against Zama's contracts on the testnet | the whole flow on a copy of BNB Smart Chain testnet, up to 20 lines and 6 payments at once, with inputs encrypted by the real service: `npm run rehearse` |
 | The page | seven people with their own accounts in a real browser, on a local twin of the testnet: `npm run e2e` |
-| A real wallet | MetaMask 13.61 with a new wallet that had never seen the network, on the local twin: 13 confirmations from connecting to the published answer. This found a refusal no test wallet had shown; `npm run e2e` now covers it |
+| A real wallet | MetaMask 13.61 with a new wallet that had never seen the network, on the testnet itself: 13 confirmations and less than two minutes from connecting to the published answer. It is run 5. The same on the local twin had found a refusal no test wallet showed; `npm run e2e` covers it now |
 | The testnet's own service, from a browser | encrypting two amounts, and getting a public yes or no with a proof that the testnet's verifier accepts: see `web/e2e/relayer.live.ts` |
 | The testnet itself, by a script | one run from the first quote to the public answer: 12 values opened by the people they belong to, 5 requests by others refused: `npm run testnet` |
 | The testnet itself, on the page | six browsers, each with an account of its own and a wallet that signs without asking, from the first quote to the public answer. It is the video: `npm run film -- --testnet` |
