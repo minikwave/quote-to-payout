@@ -1,5 +1,6 @@
 import { useId, type ReactNode } from 'react';
 import { NETWORK } from './chain/config';
+import { clock } from './format';
 import { useSession, type Task } from './session';
 
 export function Field({ label, hint, error, children }: { label: string; hint?: string; error?: string; children: (props: { id: string; 'aria-describedby'?: string; 'aria-invalid'?: boolean }) => ReactNode }) {
@@ -32,7 +33,7 @@ export function ReadStatus({ reading }: { reading: Reading }) {
   // The time changes with every automatic refresh. Only trouble is worth reading out.
   return <div className="read-status" data-stale={reading.stale} aria-live={reading.stale ? 'polite' : 'off'}>
     <p>{reading.error && `Refresh failed: ${reading.error} `}
-      {reading.lastSuccess && <>{reading.stale ? 'Last read at' : 'Read at'} <time dateTime={new Date(reading.lastSuccess).toISOString()}>{new Date(reading.lastSuccess).toLocaleTimeString()}</time>. </>}
+      {reading.lastSuccess && <>{reading.stale ? 'Last read at' : 'Read at'} <time dateTime={new Date(reading.lastSuccess).toISOString()}>{clock(reading.lastSuccess / 1000)}</time>. </>}
       {reading.stale && 'Refresh before you act on it.'}</p>
     <button type="button" className="link" disabled={reading.loading} onClick={reading.reload}>Refresh now</button>
   </div>;

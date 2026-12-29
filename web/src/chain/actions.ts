@@ -24,9 +24,11 @@ async function send(w: Wallet, call: { address: Address; abi: Abi | readonly unk
     wait: (hash, onReplaced) => publicClient.waitForTransactionReceipt({ hash, onReplaced, timeout: 120_000 }),
   });
 }
+/** What is done to a line is done on the page of its run. */
+const runHere = () => /^#\/run\/(\d+)$/.exec(location.hash)?.[1];
 const q2p = (w: Wallet, functionName: Action, args: readonly unknown[], target?: Target) => {
-  if (!target && ['accept', 'cancel', 'pay', 'addViewer'].includes(functionName)) target = { orderIds: [String(args[0])] };
-  if (!target && ['payShortfalls', 'proveAtLeast'].includes(functionName)) target = { orderIds: (args[0] as bigint[]).map(String) };
+  if (!target && ['accept', 'cancel', 'pay', 'addViewer'].includes(functionName)) target = { runId: runHere(), orderIds: [String(args[0])] };
+  if (!target && ['payShortfalls', 'proveAtLeast'].includes(functionName)) target = { runId: runHere(), orderIds: (args[0] as bigint[]).map(String) };
   if (!target && ['requestAnswer', 'shareRunTotal'].includes(functionName)) target = { runId: String(args[0]) };
   return send(w, { address: CONTRACT!, abi: QUOTE_TO_PAYOUT, functionName, args }, target);
 };

@@ -89,7 +89,6 @@ function Sent({ sent }: { sent: Transaction[] }) {
         <div className="step" key={t.hash}>
           <strong>{ACTIONS[t.action]}: {t.status}</strong>
           {t.target?.runId && <a href={`#/run/${t.target.runId}`}>run {t.target.runId}</a>}
-          {t.target?.orderIds && <span>{t.target.orderIds.length === 1 ? 'line ID' : 'line IDs'} {t.target.orderIds.join(', ')}</span>}
           <time dateTime={new Date(t.submittedAt).toISOString()}>{moment(t.submittedAt / 1000)}</time>
           <Link hash={t.hash} />
           {t.replacementHash && <p>{t.replacementReason === 'repriced' ? 'Sped up in the wallet' : 'Replaced in the wallet, so this action did not happen'}: <Link hash={t.replacementHash} /></p>}
