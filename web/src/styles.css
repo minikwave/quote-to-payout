@@ -151,6 +151,8 @@ main > .sheet { max-width: 60rem; }
 .run-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 1.6rem; margin-bottom: 1.4rem; }
 .run-head h1 { font-size: 2.3rem; }
 .read-status { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 1rem; font-size: 0.92rem; font-stretch: 94%; margin-bottom: 1rem; }
+.list-status { margin: 2.2rem 0 0; }
+.list-status + .wide { margin-top: 0.8rem; }
 .read-status[data-stale='true'] { background: #fff; border-left: 6px solid var(--short); padding: 0.7rem 1.2rem; max-width: 52rem; }
 .progress { min-height: 1.6rem; margin: 0.7rem 0; font-weight: 560; }
 .progress[data-kind='error'] { color: var(--short); }
