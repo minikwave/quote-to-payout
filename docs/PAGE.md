@@ -30,12 +30,14 @@ The list shows what is public: number, payer, lines, due date and the public ans
 
 ## Where it is served
 
-Serve it under a domain of your own. When a wallet connects, MetaMask 13.61 calls every address on a shared host malicious, whatever the page does. We asked its site check about names that do not exist:
+Serve it under a domain of your own. When a wallet connects, MetaMask 13.61 calls an address on a shared host malicious unless it has let that name through, whatever the page does. This is what its site check answered:
 
-| Made-up names on | Answer |
+| Name | Answer |
 |---|---|
-| up.railway.app, vercel.app, netlify.app, pages.dev, github.io, onrender.com, fly.dev, web.app, herokuapp.com | block |
-| ordinary domains, one ending in .com and one in .xyz | no warning |
+| names that do not exist on up.railway.app, vercel.app, netlify.app, pages.dev, github.io, onrender.com, fly.dev, web.app and herokuapp.com | block |
+| openzeppelin.github.io, zama-ai.github.io | block |
+| ethereum.github.io, rainbowkit-example.vercel.app | no warning |
+| names that do not exist on ordinary domains, one ending in .com and one in .xyz | no warning |
 
 The served files with the served headers, opened under an ordinary name, went through a whole run in MetaMask without one warning. A new domain can still be flagged later for what is on it, so connect with MetaMask once after every move.
 
