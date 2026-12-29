@@ -24,6 +24,7 @@ export const address = (text: string): Address | null => (isAddress(text.trim(),
 
 const opts = (o: Intl.DateTimeFormatOptions, utc: boolean) => new Intl.DateTimeFormat('en-GB', { ...o, ...(utc ? { timeZone: 'UTC' } : {}) });
 export const day = (t: number, utc = false) => opts({ day: 'numeric', month: 'long', year: 'numeric' }, utc).format(t * 1000);
+export const clock = (t: number) => opts({ hour: '2-digit', minute: '2-digit', second: '2-digit' }, false).format(t * 1000);
 export const moment = (t: number, utc = false) => opts({ day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }, utc).format(t * 1000);
 
 /** Names a person gave to addresses. They stay in this browser. */

@@ -222,9 +222,12 @@ export function createTransactionJournal(options: {
   };
 }
 
-export function operationSummary(transactions: readonly Transaction[]): string {
+/** What became of the transactions somebody had sent when an action stopped. */
+export function sentSoFar(transactions: readonly Transaction[]): string {
+  if (transactions.length === 0) return 'Nothing was sent.';
   const confirmed = transactions.filter((t) => t.status === 'confirmed').length;
   const failed = transactions.filter((t) => t.status === 'failed').length;
   const waiting = transactions.length - confirmed - failed;
-  return `${confirmed} confirmed, ${failed} failed, ${waiting} pending or unknown.`;
+  const parts = [confirmed && `${confirmed} went through`, failed && `${failed} failed`, waiting && `${waiting} without an answer yet`].filter(Boolean);
+  return `Transactions sent before that: ${parts.join(', ')}. See Submitted transactions.`;
 }

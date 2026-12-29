@@ -401,7 +401,10 @@ async function shootEverything() {
       await s.hold(0.4);
       await form.getByLabel('Amount').fill('');
     }
-    await s.row('Ines').getByText('0.00').first().waitFor();
+    // Exactly that: 860.00 has it at its end, and on the testnet the arrived amount takes a while to open.
+    await s.row('Ines').getByText('0.00', { exact: true }).waitFor();
+    await s.row('Ines').getByText('no', { exact: true }).waitFor();
+    await s.page.waitForTimeout(300);
     await s.say('Both transactions succeed. But only 100 was left for Ines, so what arrived is an encrypted zero, and her line says so.');
     await s.scrollTo(s.page.locator('.sheet'), 0.7, 120);
     await s.point(s.row('Ines').locator('td').nth(0), 0.5);
@@ -546,7 +549,7 @@ async function shootEverything() {
       document.querySelector('#film-bar .who').textContent = testnet ? 'On the testnet' : 'On a local copy';
       document.querySelector('#film-bar .who').style.background = '#dde4ea';
     }, TESTNET);
-    await s.say(TESTNET ? 'Everything was filmed on BNB Smart Chain testnet. Waiting times are cut.' : 'Filmed on a local copy of BNB Smart Chain testnet, with the same contract and page. Waiting times are cut.');
+    await s.say(TESTNET ? 'After the example at the start, everything was filmed on BNB Smart Chain testnet. Only waiting times are cut.' : 'Filmed on a local copy of BNB Smart Chain testnet, with the same contract and page. Waiting times are cut.');
     await s.read(1.2);
     await s.page.context().close();
   });

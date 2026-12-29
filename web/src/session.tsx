@@ -1,8 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { inWords } from './chain/actions';
+import { declined, inWords } from './chain/actions';
 import { activeWallet, asWallet, connect, known, wallets, watchWallets, type Wallet, type WalletChoice } from './chain/wallet';
 import { transactions } from './chain/transactions';
-import { operationSummary } from './chain/transaction-journal';
+import { sentSoFar } from './chain/transaction-journal';
 
 type Session = {
   wallet: Wallet | undefined;
@@ -90,6 +90,7 @@ export function useSession(): Session {
 export function useTask() {
   const { connecting } = useSession();
   const [state, setState] = useState<{ doing?: string; error?: string; done?: string }>({});
+  const [sentAt, setSentAt] = useState(0);
   const journal = useSyncExternalStore(transactions.subscribe, transactions.getSnapshot);
   const run = useCallback(async (doing: string, work: () => Promise<string | void>) => {
     let operation: string | undefined;
@@ -103,15 +104,32 @@ export function useTask() {
     } catch (e) {
       if (operation) transactions.finish(operation, false);
       const sent = transactions.getSnapshot().transactions.filter((t) => t.operation === operation);
-      setState({ error: `${inWords(e)}${sent.length ? ` ${operationSummary(sent)} See Submitted transactions.` : ''}` });
+      setState({ error: sent.length || declined(e) ? `${inWords(e)} ${sentSoFar(sent)}` : inWords(e) });
       return false;
     } finally {
+      if (transactions.getSnapshot().transactions.some((t) => t.operation === operation)) setSentAt(Date.now());
       if (operation) window.dispatchEvent(new Event('q2p:transactions-checked'));
     }
   }, []);
-  return { ...state, busy: state.doing !== undefined || journal.active !== undefined || connecting, run };
+  return { ...state, busy: state.doing !== undefined || journal.active !== undefined || connecting, sentAt, run };
 }
 export type Task = ReturnType<typeof useTask>;
+
+/** The same for a page that shows a reading. It also waits while the reading is old, or does not know yet what was just sent. */
+export function useTaskOn(reading: { stale: boolean; lastSuccess?: number }): Task {
+  const task = useTask();
+  return { ...task, busy: task.busy || reading.stale || task.sentAt > (reading.lastSuccess ?? 0) };
+}
+
+/** Others act on the same runs and accounts. Reads again now and then while someone is looking. */
+export function useRefresh({ loading, reload }: { loading: boolean; reload(): void }) {
+  useEffect(() => {
+    const refresh = () => { if (!loading && document.visibilityState === 'visible') reload(); };
+    const t = setInterval(refresh, 12_000);
+    document.addEventListener('visibilitychange', refresh);
+    return () => { clearInterval(t); document.removeEventListener('visibilitychange', refresh); };
+  }, [reload, loading]);
+}
 
 /** Load something for a page and load it again on request. */
 export function useLoad<T>(load: () => Promise<T>, deps: readonly unknown[]) {

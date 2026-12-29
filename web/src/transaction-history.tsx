@@ -1,14 +1,38 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { EXPLORER } from './chain/config';
-import { ACTIONS, operationSummary, type Transaction } from './chain/transaction-journal';
+import { ACTIONS, type Hash, type Transaction } from './chain/transaction-journal';
 import { transactions } from './chain/transactions';
+import { moment, short } from './format';
 import { useSession } from './session';
 
+const SHOWN = 6;
+const waits = (t: Transaction) => t.status === 'pending' || t.status === 'unknown';
+
+function useMine() {
+  const owner = useSession().wallet?.address;
+  const { transactions: all, active, persistent } = useSyncExternalStore(transactions.subscribe, transactions.getSnapshot);
+  return { owner, active, persistent, mine: all.filter((t) => t.account.toLowerCase() === owner?.toLowerCase()) };
+}
+
+/** At the top of the page, and only when something that was sent has no answer. While it is being sent, the page says so itself. */
+export function UnansweredNotice() {
+  const { mine, active } = useMine();
+  if (active || !mine.some(waits)) return null;
+  return (
+    <div className="after">
+      <div className="notice">
+        <p>A transaction you sent has no answer yet. It may still go through, so check it before you send another.</p>
+        <button type="button" className="link" onClick={() => document.getElementById('transactions')?.scrollIntoView()}>See submitted transactions</button>
+      </div>
+    </div>
+  );
+}
+
+/** What this account sent from this browser. It is still there after a reload, so nobody sends twice out of doubt. */
 export function TransactionHistory() {
-  const { wallet } = useSession();
-  const { transactions: all, persistent } = useSyncExternalStore(transactions.subscribe, transactions.getSnapshot);
+  const { owner, mine, persistent } = useMine();
   const [checking, setChecking] = useState(false);
-  const owner = wallet?.address;
+  const [everything, setEverything] = useState(false);
   const check = useCallback(async () => {
     if (!owner) return;
     setChecking(true);
@@ -27,39 +51,53 @@ export function TransactionHistory() {
     document.addEventListener('visibilitychange', visible);
     return () => { clearInterval(timer); document.removeEventListener('visibilitychange', visible); };
   }, [check]);
-  const mine = all.filter((t) => t.account.toLowerCase() === owner?.toLowerCase());
   if (!mine.length) return null;
   const groups = new Map<string, Transaction[]>();
   for (const t of mine) groups.set(t.operation, [...(groups.get(t.operation) ?? []), t]);
+  // Newest first. What is not answered or not finished is never left out.
+  const all = [...groups.entries()].reverse();
+  const rows = everything ? all : all.filter(([, sent], i) => i < SHOWN || sent.some(waits));
   return (
-    <section className="transaction-history narrow" aria-labelledby="transactions-heading">
-      <h2 id="transactions-heading">Submitted transactions</h2>
-      <p>Hashes stay here after a refresh. Confirmed means the transaction succeeded; check the run for what money arrived. A pending or unknown result must be checked before another transaction is sent.</p>
-      {!persistent && <p className="warning">This browser cannot save this history. Keep the transaction links before closing the page.</p>}
-      <button type="button" className="quiet" disabled={checking} onClick={() => void check()}>{checking ? 'Checking statuses…' : 'Check transaction statuses'}</button>
-      <div aria-live="polite">
-        {[...groups.entries()].reverse().map(([id, entries]) => {
-          const stopped = entries.some((t) => t.flow === 'stopped');
-          const unresolved = entries.some((t) => t.status === 'pending' || t.status === 'unknown');
-          const title = stopped ? entries.some((t) => t.status === 'confirmed') ? 'Partially completed action' : 'Stopped action' : entries.every((t) => t.flow === 'completed') ? 'Finished action' : 'Action in progress';
-          return <details key={id} open={unresolved || stopped}>
-            <summary>{title} · {operationSummary(entries)}</summary>
-            <ol>
-              {entries.map((t) => <li key={t.hash}>
-                <strong>{ACTIONS[t.action]}: {t.status}</strong>{' '}
-                {t.target?.runId && <span> · Run <a href={`#/run/${t.target.runId}`}>{t.target.runId}</a></span>}
-                {t.target?.orderIds && <span> · Line IDs {t.target.orderIds.join(', ')}</span>}
-                {!t.target && <span> · Run / line not recorded</span>}{' '}
-                <time dateTime={new Date(t.submittedAt).toISOString()}>{new Date(t.submittedAt).toLocaleString()}</time>
-                {EXPLORER ? <a className="transaction-hash" href={`${EXPLORER}/tx/${t.hash}`} target="_blank" rel="noreferrer">{t.hash}</a> : <code className="transaction-hash">{t.hash}</code>}
-                {t.replacementHash && <p>{t.replacementReason === 'repriced' ? 'Sped up in the wallet' : 'Original action replaced in the wallet'}: {EXPLORER ? <a className="transaction-hash" href={`${EXPLORER}/tx/${t.replacementHash}`} target="_blank" rel="noreferrer">{t.replacementHash}</a> : <code className="transaction-hash">{t.replacementHash}</code>}</p>}
-                {t.status === 'unknown' && <p>The node has not confirmed the outcome. The transaction may still complete. Check the wallet and explorer if this persists.</p>}
-              </li>)}
-            </ol>
-            {stopped && <p>The remaining steps were not automatically resumed. Check the current run or balance before choosing the next action.</p>}
-          </details>;
-        })}
-      </div>
-    </section>
+    <aside className="after">
+      <section className="ruled transaction-history" id="transactions" aria-labelledby="transactions-heading">
+        <h2 id="transactions-heading">Submitted transactions</h2>
+        <div>
+          <p>What this account sent from this browser. Confirmed means that the transaction went through. What arrived is on the run.</p>
+          {!persistent && <p className="warning">This browser cannot save this list. Keep the links before you close the page.</p>}
+          <ul className="sent" aria-live="polite">
+            {rows.map(([id, sent]) => <Sent key={id} sent={sent} />)}
+          </ul>
+          {(mine.some(waits) || rows.length < all.length) && (
+            <p className="actions">
+              {mine.some(waits) && <button type="button" className="quiet" disabled={checking} onClick={() => void check()}>Check transaction statuses</button>}
+              {rows.length < all.length && <button type="button" className="link" onClick={() => setEverything(true)}>Show all {all.length}</button>}
+            </p>
+          )}
+        </div>
+      </section>
+    </aside>
   );
 }
+
+/** One thing somebody did, with the one or more transactions it took. */
+function Sent({ sent }: { sent: Transaction[] }) {
+  const stopped = sent.some((t) => t.flow === 'stopped');
+  return (
+    <li>
+      {stopped && <p><strong>{sent.some((t) => t.status === 'confirmed') ? 'Partially completed action' : 'Stopped action'}.</strong> What was left to do was not sent. Look at the run or your balance before you go on.</p>}
+      {sent.map((t) => (
+        <div className="step" key={t.hash}>
+          <strong>{ACTIONS[t.action]}: {t.status}</strong>
+          {t.target?.runId && <a href={`#/run/${t.target.runId}`}>run {t.target.runId}</a>}
+          <time dateTime={new Date(t.submittedAt).toISOString()}>{moment(t.submittedAt / 1000)}</time>
+          <Link hash={t.hash} />
+          {t.replacementHash && <p>{t.replacementReason === 'repriced' ? 'Sped up in the wallet' : 'Replaced in the wallet, so this action did not happen'}: <Link hash={t.replacementHash} /></p>}
+          {t.status === 'unknown' && <p>The network gave no answer in time. It may still go through. If this stays, look it up in the wallet or on the explorer.</p>}
+        </div>
+      ))}
+    </li>
+  );
+}
+
+const Link = ({ hash }: { hash: Hash }) =>
+  EXPLORER ? <a href={`${EXPLORER}/tx/${hash}`} target="_blank" rel="noreferrer" aria-label={hash} title={hash}>{short(hash)}</a> : <code title={hash}>{short(hash)}</code>;

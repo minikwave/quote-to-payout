@@ -6,8 +6,8 @@ import { fheFor } from '../chain/fhe';
 import { readMoney } from '../chain/reads';
 import type { Wallet } from '../chain/wallet';
 import { amount, day, money } from '../format';
-import { Field, NeedsWallet, Progress, ReadStatus } from '../parts';
-import { useLoad, useSession, useTask } from '../session';
+import { Field, FirstReading, NeedsWallet, Progress, ReadStatus } from '../parts';
+import { useLoad, useRefresh, useSession, useTaskOn } from '../session';
 
 const DAYS = 30;
 
@@ -24,14 +24,14 @@ export function MoneyPage() {
 
 function Steps({ wallet }: { wallet: Wallet }) {
   const reading = useLoad(() => readMoney(wallet.address), [wallet.address]);
-  const { value: m, error, reload } = reading;
-  const work = useTask();
-  const task = { ...work, busy: work.busy || reading.loading || reading.stale };
+  const { value: m, reload } = reading;
+  useRefresh(reading);
+  const task = useTaskOn(reading);
   const [text, setText] = useState('10,000');
   const [balance, setBalance] = useState<{ handle: string; units: bigint }>();
   const units = amount(text);
   const opened = m && balance && balance.handle === m.sealed ? balance.units : undefined;
-  if (!m) return <><p role="status">{error ?? 'Looking at your account…'}</p>{error && <ReadStatus reading={reading} />}</>;
+  if (!m) return <FirstReading reading={reading} doing="Looking at your account…" />;
   const then = async (work: Promise<unknown>, done: string) => {
     await work;
     reload();
