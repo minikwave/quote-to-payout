@@ -28,6 +28,17 @@ A run and the test money page read themselves again every 12 seconds while someb
 
 The list shows what is public: number, payer, lines, due date and the public answer. It reads 20 runs at a time, all at one block, and compares the hash of that block before and after. If a page fails, the rows above it stay and the same page can be tried again. If the block is gone, the list asks for a refresh.
 
+## Where it is served
+
+Serve it under a domain of your own. When a wallet connects, MetaMask 13.61 calls every address on a shared host malicious, whatever the page does. We asked its site check about names that do not exist:
+
+| Made-up names on | Answer |
+|---|---|
+| up.railway.app, vercel.app, netlify.app, pages.dev, github.io, onrender.com, fly.dev, web.app, herokuapp.com | block |
+| ordinary domains, one ending in .com and one in .xyz | no warning |
+
+The served files with the served headers, opened under an ordinary name, went through a whole run in MetaMask without one warning. A new domain can still be flagged later for what is on it, so connect with MetaMask once after every move.
+
 ## Its tests
 
 ```bash
